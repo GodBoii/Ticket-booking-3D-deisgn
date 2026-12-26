@@ -1,3 +1,4 @@
+import { scanned } from "./scans";
 import { Water } from "three/addons/objects/Water.js";
 import * as T from "three";
 import { surface } from "./finishes";
@@ -43,19 +44,26 @@ function hull(width, length) {
   return g;
 }
 
-export function harbour(scene, source, model) {
+export function harbour(scene, source, model, refresh) {
   const group = new T.Group(),
     yard = new T.Group();
   scene.add(group, yard);
+  const textures = [];
+  const wood = scanned("teak_veneer", refresh, textures);
   const paint = surface("paint"),
     steel = surface("steel"),
-    rubber = surface("carpet"),
-    stone = surface("stone"),
+    rubber = surface("vinyl"),
+    stone = scanned("concrete_floor_02", refresh, textures),
     tread = surface("floor");
-  const glass = new T.MeshStandardMaterial({ roughness: 0.1, metalness: 0.5 });
+  const glass = new T.MeshStandardMaterial({
+    roughness: 0.076,
+    metalness: 0.34,
+    envMapIntensity: 1.65,
+  });
   const cube = new T.BoxGeometry(),
     rod = new T.CylinderGeometry(0.5, 0.5, 1, 16),
     ring = new T.TorusGeometry(0.32, 0.099, 12, 48);
+  const ridge = new T.TorusGeometry(0.32, 0.009, 6, 44);
   const batches = new Map(),
     up = new T.Vector3(0, 1, 0);
   let parent = group;
@@ -94,6 +102,16 @@ export function harbour(scene, source, model) {
   const original = model.section ? null : source.clone(true);
   if (!model.section) group.add(original);
   else {
+    const windows = new T.MeshPhysicalMaterial({
+      transparent: true,
+      opacity: launch ? 0.46 : 0.56,
+      roughness: 0.074,
+      metalness: 0.18,
+      clearcoat: 1,
+      clearcoatRoughness: 0.045,
+      envMapIntensity: 1.8,
+      depthWrite: false,
+    });
     const shell = surface("paint");
     shell.side = T.DoubleSide;
     const skin = hull(launch ? beam : 0.76, L + 1);
@@ -104,7 +122,26 @@ export function harbour(scene, source, model) {
     box(paint, white, 0, 3.34, 0.1, beam * 1.94, 0.18, 2 * L - 1.55);
     for (const k of [-1, 1]) {
       const x = k * beam * 0.91;
-      if (!launch) box(glass, "#153141", x, 2.5, 0.15, 0.07, 1.46, 2 * L - 2);
+      if (!launch) {
+        for (let i = 0; i < 10; i++) {
+          const z = ((i - 4.5) * (L - 1)) / 5 + 0.15;
+          box(windows, "#17384c", x, 2.5, z, 0.027, 1.46, (L - 1) / 5 - 0.03);
+          for (const y of [1.82, 3.21])
+            box(rubber, black, x, y, z, 0.06, 0.046, (L - 1) / 5);
+          box(steel, "#849296", x, 2.94, z, 0.05, 0.028, (L - 1) / 5);
+        }
+        for (let i = 0; i < 4; i++)
+          box(
+            paint,
+            white,
+            k * 1.693,
+            4.18,
+            -3.81 + i * 0.97,
+            0.08,
+            0.68,
+            0.068,
+          );
+      }
       for (let i = -5; i <= 5; i++)
         line(
           [x, 1.71, (i * (L - 1)) / 5 + 0.15],
@@ -126,7 +163,7 @@ export function harbour(scene, source, model) {
         );
     }
     box(
-      glass,
+      windows,
       "#18313c",
       0,
       2.49,
@@ -148,7 +185,23 @@ export function harbour(scene, source, model) {
         0.13,
         [-0.28, 0, 0],
       );
-    if (launch) {
+    box(paint, white, 0, 2.52, L - 0.86, 1.24, 1.51, 0.1);
+    box(glass, "#17304e", 0, 2.62, L - 0.925, 0.83, 0.79, 0.036);
+    box(rubber, black, 0, 1.93, -L + 1.69, 2.92, 0.41, 0.76, [-0.15, 0, 0]);
+    for (const k of [-1, 1]) {
+      box(
+        glass,
+        "#313946",
+        k * 0.43,
+        2.2,
+        -L + 1.59,
+        0.46,
+        0.28,
+        0.08,
+        [-0.34, 0, 0],
+      );
+    }
+    {
       for (const { x, z } of model.seats) {
         box(
           paint,
@@ -193,11 +246,35 @@ export function harbour(scene, source, model) {
     }
   }
   if (model.section) {
-    for (let k = -1; k <= 1; k++) {
-      line([k * 0.56, 1.01, -L - 0.39], [k * 0.56, 1.92, -L - 0.39]);
-      line([k * 0.56, 1.92, -L - 0.39], [k * 0.56, 1.92, -L + 0.98]);
+    const deckWidth = launch ? 2.72 : 4.44;
+    box(paint, white, 0, 1.132, -L + 0.27, deckWidth, 0.18, 1.85);
+    box(tread, "#81898c", 0, 1.226, -L + 0.27, deckWidth - 0.15, 0.015, 1.67);
+    for (const k of [-1, 1]) {
+      const x = k * (deckWidth / 2 - 0.07);
+      for (const dz of [-0.57, 0.22, 1]) {
+        line([x, 1.2, -L + dz], [x, 2.04, -L + dz], 0.05);
+        put(rod, steel, "#aeb2b7", x, 1.235, -L + dz, 0.131, 0.034, 0.131);
+      }
+      for (const y of [1.63, 2.04]) {
+        line([x, y, -L - 0.57], [x, y, -L + 1], 0.043);
+        line([x, y, -L - 0.57], [0, y, -L - 0.57], 0.043);
+      }
+      put(rod, steel, "#a3afb4", k * 0.65, 1.4, -L + 0.18, 0.184, 0.38, 0.184);
+      line(
+        [k * 0.65 - 0.17, 1.56, -L + 0.18],
+        [k * 0.65 + 0.17, 1.56, -L + 0.18],
+        0.079,
+      );
+      for (const z of [-4.7, -2.5, 0, 2.5, 4.7]) {
+        const edge = k * (beam + 0.015);
+        box(rubber, "#25272b", edge, 1.005, z, 0.076, 0.097, 2.47);
+        line(
+          [edge + k * 0.032, 1.011, z - 1.21],
+          [edge + k * 0.032, 1.011, z + 1.21],
+          0.026,
+        );
+      }
     }
-    line([-0.56, 1.92, -L - 0.39], [0.56, 1.92, -L - 0.39]);
     for (const k of [-1, 1])
       for (let i = -3; i <= 4; i++) {
         const x = k * (beam - (launch ? 0.075 : 0.03));
@@ -233,6 +310,33 @@ export function harbour(scene, source, model) {
     for (const z of [-4, -1, 2, 5]) {
       const x = k * (beam + 0.07);
       put(ring, rubber, "#15191b", x, 0.73, z, 1, 1, 1, [0, Math.PI / 2, 0]);
+      for (const scale of [0.84, 1, 1.16])
+        put(
+          ridge,
+          rubber,
+          "#343638",
+          x + k * (scale === 1 ? 0.095 : 0.078),
+          0.73,
+          z,
+          scale,
+          scale,
+          1,
+          [0, Math.PI / 2, 0],
+        );
+      for (let i = 0; i < 46; i++) {
+        const a = (i * Math.PI) / 23;
+        box(
+          rubber,
+          "#272b2d",
+          x,
+          0.73 + 0.412 * Math.cos(a),
+          z + 0.412 * Math.sin(a),
+          0.086,
+          0.014,
+          0.032,
+          [a, 0.36, 0],
+        );
+      }
       for (const dz of [-0.11, 0.11])
         line(
           [x, 0.93, z + dz],
@@ -252,28 +356,100 @@ export function harbour(scene, source, model) {
       }
     }
   }
+  // Fairleads, bow rails and lines under their own weight at the berth.
+  if (model.section) {
+    const plate = document.createElement("canvas");
+    plate.width = 1024;
+    plate.height = 128;
+    const ctx = plate.getContext("2d");
+    ctx.fillStyle = "#152e41";
+    ctx.fillRect(0, 0, 1024, 128);
+    ctx.fillStyle = "#fff7e4";
+    ctx.textAlign = "center";
+    ctx.font = "bold 79px Arial";
+    ctx.fillText(model.service.title.toUpperCase(), 512, 93);
+    const lettering = new T.CanvasTexture(plate);
+    lettering.colorSpace = T.SRGBColorSpace;
+    lettering.anisotropy = 8;
+    textures.push(lettering);
+    const enamel = new T.MeshStandardMaterial({
+      map: lettering,
+      roughness: 0.32,
+    });
+    const y = 1.44;
+    const z = -L + 1.136;
+    box(enamel, white, 0, y, z, 2.37, 0.296, 0.034, [0, Math.PI, 0]);
+  }
+  const rope = surface("fabric");
+  const ropeColor = "#c1a780";
+  const railZ = model.section ? -L + 1.14 : -8.03;
+  if (!model.section) {
+    for (const k of [-1, 1]) {
+      const bow = (i) => [
+        k * (2.45 - 2.27 * Math.pow(i / 8, 1.43)),
+        1.01,
+        -8.05 - i * 0.554,
+      ];
+      for (let i = 0; i < 8; i++) {
+        const [x, y, z] = bow(i);
+        line([x, y, z], [x, y + 0.81, z], 0.041);
+        for (const h of [0.38, 0.81]) {
+          const [u, v, w] = bow(i + 1);
+          line([x, y + h, z], [u, v + h, w], 0.038);
+        }
+      }
+    }
+  }
+  for (const k of [-1, 1]) {
+    const z = k < 0 ? railZ : 5.15;
+    const x = -beam + 0.11;
+    put(rod, steel, "#aab0b3", x, 1.15, z, 0.134, 0.41, 0.134);
+    line([x, 1.32, z - 0.21], [x, 1.32, z + 0.21], 0.079);
+    const end = k < 0 ? (model.section ? -9 : -12) : 9;
+    const point = (t) => [
+      x - 1.26 * t,
+      1.28 - 0.32 * t - 0.64 * t * (1 - t),
+      z + (end - z) * t,
+    ];
+    for (let i = 0; i < 16; i++)
+      line(point(i / 16), point((i + 1) / 16), 0.042, rope, ropeColor);
+  }
   parent = yard;
   // Periodic wave slopes allow a seamless reflection across the harbour.
-  const pixels = new Uint8Array(256 * 256 * 4);
-  for (let j = 0; j < 256; j++)
-    for (let i = 0; i < 256; i++) {
-      const u = (i * Math.PI) / 128,
-        v = (j * Math.PI) / 128;
-      let dx = 0,
-        dz = 0;
-      for (let f = 1; f <= 21; f++) {
-        const wave = Math.sin(
-          u * (1 + (f % 7)) +
-            v * (2 * f + 1) +
-            Math.sin(u * 4 + v * 3) * 2 +
-            f * f,
-        );
-        dx += wave * Math.cos(f) * 5;
-        dz += wave * 8;
+  const size = 256;
+  const pixels = new Uint8ClampedArray(size * size * 4);
+  const heights = new Float32Array(size * size);
+  // Periodic value noise across four wavelengths, elongated across the wind.
+  let seed = 72831;
+  for (const n of [8, 16, 32, 64]) {
+    const lattice = Float32Array.from(
+      { length: n * n * 2 },
+      () =>
+        (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296 -
+        0.5,
+    );
+    const sample = (x, y) => lattice[(x % n) + (y % (2 * n)) * n];
+    const smooth = (x) => x * x * (3 - 2 * x);
+    for (let y = 0; y < size; y++)
+      for (let x = 0; x < size; x++) {
+        const u = (x * n) / size,
+          v = (y * 2 * n) / size;
+        const i = Math.floor(u),
+          j = Math.floor(v);
+        const a = smooth(u - i),
+          b = smooth(v - j);
+        const row = (k) => sample(i, k) * (1 - a) + sample(i + 1, k) * a;
+        heights[x + y * size] += (row(j) * (1 - b) + row(j + 1) * b) / n;
       }
-      pixels.set([128 + dx, 128 + dz, 248, 255], 4 * (i + j * 256));
+  }
+  for (let y = 0; y < size; y++)
+    for (let x = 0; x < size; x++) {
+      const p = x + y * size;
+      const dx = heights[((x + 1) % size) + y * size] - heights[p];
+      const dy = heights[x + ((y + 1) % size) * size] - heights[p];
+      pixels.set([128 + dx * 3100, 128 + dy * 2600, 254, 255], 4 * p);
     }
-  const normals = new T.DataTexture(pixels, 256, 256);
+  const normals = new T.DataTexture(new Uint8Array(pixels.buffer), size, size);
   normals.wrapS = normals.wrapT = T.RepeatWrapping;
   normals.magFilter = T.LinearFilter;
   normals.minFilter = T.LinearMipmapLinearFilter;
@@ -283,13 +459,14 @@ export function harbour(scene, source, model) {
     textureWidth: 768,
     textureHeight: 768,
     waterNormals: normals,
-    waterColor: 0x12676e,
-    sunDirection: new T.Vector3(-0.6, 0.55, 0.57).normalize(),
-    distortionScale: 2.4,
+    waterColor: 0x124856,
+    sunDirection: new T.Vector3(0.81, 0.48, 0.37).normalize(),
+    distortionScale: 1.96,
   });
-  sea.material.uniforms.size.value = 12;
+  sea.material.uniforms.size.value = 8.5;
   sea.rotation.x = -Math.PI / 2;
   sea.position.y = -0.26;
+  sea.receiveShadow = true;
   yard.add(sea);
   // Floating pontoon with tyre fenders, safety nosing and mooring cleats.
   const edge = -beam - 0.72;
@@ -299,8 +476,8 @@ export function harbour(scene, source, model) {
     box(tread, "#e3ab43", edge - 0.13, 0.736, z, 0.19, 0.023, 2.97);
     for (let i = -4; i <= 4; i++)
       box(
-        paint,
-        i % 2 ? "#946846" : "#a87f59",
+        wood,
+        i % 2 ? "#a17f63" : "#ad8a66",
         edge - 1.7,
         0.75,
         z + i * 0.33,
@@ -308,6 +485,19 @@ export function harbour(scene, source, model) {
         0.061,
         0.316,
       );
+    for (const dx of [-2.95, -0.48])
+      for (let i = -4; i <= 4; i++)
+        put(
+          rod,
+          steel,
+          "#635948",
+          edge + dx,
+          0.782,
+          z + i * 0.33,
+          0.029,
+          0.004,
+          0.029,
+        );
     put(ring, rubber, black, edge + 0.04, 0.25, z, 1, 1, 1, [
       0,
       Math.PI / 2,
@@ -332,50 +522,13 @@ export function harbour(scene, source, model) {
     line([x, 1.71, z], [x, 9, z], 0.088);
     for (const s of [-1, 1]) line([x, 8.7, z], [x, 0.64, z + s * 4.77], 0.027);
   }
-  const foliage = new T.IcosahedronGeometry(1, 1);
-  for (const x of [-42, 35, 54]) {
-    line([x, 0, 57], [x, 21, 57], 0.88, paint, "#ad6230");
-    line([x - 12, 17, 57], [x + 5, 17, 57], 0.49, paint, "#e69f3e");
-    for (const dx of [-12, -6, 5]) line([x, 21, 57], [x + dx, 17, 57], 0.09);
-    line([x - 9, 17, 57], [x - 9, 10, 57], 0.074);
-    box(paint, white, x, 16, 57, 2, 2.2, 2);
-  }
-  for (let i = -22; i <= 22; i++) {
-    const h = 3 + 12 * Math.pow(Math.cos(i * 17), 6);
-    for (const [x, z] of [
-      [i * 5, 72],
-      [-78, i * 5],
-    ]) {
-      box(stone, i % 2 ? "#bbb7ab" : "#9aafba", x, h / 2, z, 4.85, h, 6);
-      for (let j = 2; j < h; j += 2)
-        box(glass, "#495f69", x, j, z, 4.9, 0.79, 6.04);
-      for (let k = -2; k <= 2; k++)
-        box(stone, "#cbc6ba", x + k, h / 2, z, 0.19, h, 6.14);
-      box(stone, "#686864", x, 0.34, z, 10, 1.6, 13);
-      for (let j = 0; j < 3; j++) {
-        const r = 1.63 + 0.6 * Math.cos(i * 8 + j * 3);
-        put(
-          foliage,
-          paint,
-          j % 2 ? "#35664c" : "#496c40",
-          x + 3 + j,
-          1.7,
-          z - 4,
-          r,
-          r * 1.44,
-          r,
-        );
-      }
-      box(stone, "#e6dfca", x, h + 0.36, z, 2.3, 0.75, 3);
-    }
-  }
   for (const { g, m, parent, items } of batches.values()) {
     const mesh = new T.InstancedMesh(g, m, items.length);
     items.forEach(([matrix, c], i) => {
       mesh.setMatrixAt(i, matrix);
       mesh.setColorAt(i, c);
     });
-    mesh.castShadow = true;
+    mesh.castShadow = !m.transparent;
     mesh.receiveShadow = true;
     parent.add(mesh);
   }
@@ -384,7 +537,7 @@ export function harbour(scene, source, model) {
     yard,
     dispose() {
       if (original) group.remove(original);
-      const resources = new Set([normals]);
+      const resources = new Set([normals, ...textures]);
       for (const root of [group, yard]) {
         root.removeFromParent();
         for (const mesh of root.children) {
