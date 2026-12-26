@@ -83,12 +83,12 @@ function duvet() {
 
 export function sleeperCabin(v, model, source) {
   const { part, box, curve, cyl, canvas, base, metal, glow, top } = v;
-  v.bedding = surface("fabric");
+  v.bedding = v.scan("velour_velvet");
   v.cushion = pillow();
   v.duvet = duvet();
   const drape = surface("fabric");
   drape.side = T.DoubleSide;
-  const leather = surface("vinyl"),
+  const leather = v.scan("leather_red_02_rough"),
     pleats = curtain();
   const pane = new T.MeshStandardMaterial({
     transparent: true,
@@ -109,25 +109,8 @@ export function sleeperCabin(v, model, source) {
     c.font = "36px Arial";
     c.fillText("M A L A B A R    T R A V E L S", 512, 161);
   });
-  const wood = canvas(1024, 512, (c) => {
-    c.fillStyle = "#72452f";
-    c.fillRect(0, 0, 1024, 512);
-    for (let i = 0; i < 750; i++) {
-      c.strokeStyle = i % 2 ? "#38150630" : "#e7b0762a";
-      c.beginPath();
-      for (let j = 0; j <= 64; j++) {
-        const x = j * 16;
-        c.lineTo(
-          x,
-          i * 0.694 +
-            Math.sin(i * 0.3 + x * 0.013) * 1.4 +
-            Math.cos(i * 0.041 + x * 0.007) * 6,
-        );
-      }
-      c.stroke();
-    }
-  });
-  const veneer = new T.MeshStandardMaterial({ map: wood.map, roughness: 0.46 });
+  const veneer = v.scan("teak_veneer");
+  veneer.color.set("#814731");
   const lamp = new T.MeshStandardMaterial({
     color: "#fff3c8",
     emissive: "#ffc475",
