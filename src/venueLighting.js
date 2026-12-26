@@ -49,7 +49,7 @@ export function courtLights(group, distance) {
   group.add(gloss);
 }
 
-export function theatreLights(v) {
+export function theatreLights(v, spill) {
   const { scene, canvas, part } = v;
   // Wall lights are visible sources. Fade their glow toward the perimeter.
   const halo = canvas(128, 128, (c) => {
@@ -124,8 +124,8 @@ export function theatreLights(v) {
       scene.add(down, down.target);
     }
   }
-  // Cool spill from the screen over the first few rows.
-  const bounce = new T.SpotLight(0xabcaff, 105, 20, 0.78, 0.9, 2);
+  // Reflected light from the screen over the first few rows.
+  const bounce = new T.SpotLight(spill, 128, 20, 0.78, 0.9, 2);
   bounce.position.set(0, 5.2, -10.8);
   bounce.target.position.set(0, 1.2, -2);
   scene.add(bounce, bounce.target);
