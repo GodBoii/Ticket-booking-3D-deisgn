@@ -183,11 +183,19 @@ export function layout(t, trip = 0, section = 0) {
               ) * 10;
         const gap =
           (c < split ? -1 : 1) *
-          (sports ? 0.46 : t === 0 ? 0.26 : t === 1 && !local ? 0.28 : 0.35);
+          (sports
+            ? 0.46
+            : t === 0
+              ? 0.26
+              : local
+                ? 0.246
+                : t === 1
+                  ? 0.28
+                  : 0.35);
         const dx = publicBus
             ? 0.49
             : local
-              ? 0.492
+              ? 0.447
               : [0.513, 0.62, 0.76, 0.67, 0.72, 0.72, 0.74, 0.96][t],
           dz = publicBus
             ? 0.934
@@ -195,7 +203,8 @@ export function layout(t, trip = 0, section = 0) {
         const x = (c - (cols - 1) / 2) * dx + gap;
         const y = sports ? r * (t === 7 ? 0.29 : 0.42) : deck * 1.15;
         const z = local
-          ? (Math.floor(r / 2) - 2) * 2.98 + (r % 2 ? 0.82 : -0.82)
+          ? [-6.23, -3.5, 0, 3.5, 6.23][Math.floor(r / 2)] +
+            (r % 2 ? 0.657 : -0.657)
           : (r - (rows - 1) / 2) * dz;
         seats.push({
           id,
