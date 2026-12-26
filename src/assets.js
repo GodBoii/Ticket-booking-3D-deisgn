@@ -73,20 +73,55 @@ export function exterior(t, source, scene, carModel, schedule, model) {
   const vehicle = source.clone(true);
   group.add(vehicle);
 
-  if (t === 0) vehicle.rotation.z = 0.075;
+  group.rotation.z = 0.075;
+  // Service panels and intake fasteners follow the nacelle loft.
+  const cowl = new T.MeshStandardMaterial({
+    color: "#607183",
+    metalness: 0.74,
+    roughness: 0.3,
+  });
+  for (const [z, r] of [
+    [-5.49, 1.303],
+    [-4.43, 1.364],
+    [-3.09, 1.268],
+  ]) {
+    const geometry = new T.TorusGeometry(r, 0.009, 5, 76);
+    const seams = new T.InstancedMesh(geometry, cowl, 2);
+    for (let i = 0; i < 2; i++)
+      seams.setMatrixAt(
+        i,
+        new T.Matrix4().makeTranslation((2 * i - 1) * 5.76, -1.04, z),
+      );
+    group.add(seams);
+  }
+  const bolts = new T.InstancedMesh(
+    new T.SphereGeometry(0.013, 6, 4),
+    cowl,
+    128,
+  );
+  for (let i = 0; i < 128; i++) {
+    const a = (i * Math.PI) / 32;
+    bolts.setMatrixAt(
+      i,
+      new T.Matrix4().makeTranslation(
+        (i < 64 ? -5.76 : 5.76) + 1.259 * Math.cos(a),
+        -1.04 + 1.259 * Math.sin(a),
+        -5.685,
+      ),
+    );
+  }
+  group.add(bolts);
   scene.add(group);
   return {
     group,
     dispose() {
       maps.forEach((tile) => tile.dispose());
       group.remove(vehicle);
-      group.traverse((o) => {
-        if (o.isInstancedMesh) o.dispose();
-        if (o.material && !o.isGroup && o.parent === group) {
-          o.geometry.dispose();
-          o.material.dispose();
-        }
-      });
+      for (const part of group.children) {
+        part.dispose();
+        part.geometry.dispose();
+      }
+      cowl.dispose();
       scene.remove(group);
     },
   };
