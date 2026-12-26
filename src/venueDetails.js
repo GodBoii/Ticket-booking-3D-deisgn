@@ -3,7 +3,7 @@ import { courtLights, theatreLights } from "./venueLighting";
 import * as T from "three";
 import { surface } from "./finishes";
 
-export function auditorium(v) {
+export function auditorium(v, film) {
   const { box, curve, cyl, top, base, canvas, glow, metal, scene } = v;
   const brass = "#ca995c",
     black = "#100e17",
@@ -15,7 +15,8 @@ export function auditorium(v) {
     c.font = "bold 64px Arial";
     c.fillText("EXIT →", 20, 69);
   });
-  theatreLights(v);
+  const spill = [0x7abaff, 0xb6d6ff, 0xff834c][film];
+  theatreLights(v, spill);
   const speaker = surface("floor");
   const oak = v.scan("teak_veneer", true);
   const perforation = canvas(256, 256, (c) => {
@@ -277,7 +278,7 @@ export function auditorium(v) {
   box(0, 3.7, -11.47, 14, 8.6, 0.32, black);
   for (let j = 0; j < 3; j++)
     box(0, 0.08 + j * 0.114, -10.1 - j * 0.29, 10.55, 0.151, 1.32, black);
-  const wash = new T.PointLight(0xa6caff, 21, 14);
+  const wash = new T.PointLight(spill, 34, 14);
   wash.position.set(0, 3, -9.3);
   scene.add(wash);
   top();
@@ -472,19 +473,39 @@ export function stadium(v, football, distance, a, b, section, concrete) {
         const x = j * 61,
           z = -distance + k * 39;
         cyl(x, 16, z, 0.51, 20, 0.51, steel, 0, 0, 0, metal);
-        box(x, 25, z, 8, 4, 0.48, dark, 0, -j * k * 0.68);
+        const aim = j * k * 0.72;
+        box(x, 25, z, 8, 4, 0.48, dark, 0, aim);
+        for (const h of [-2.14, 2.14])
+          box(x, 25 + h, z, 8.27, 0.13, 0.68, steel, 0, aim, 0, metal);
+        for (const sign of [-1, 1]) {
+          cyl(x + sign * 0.58, 16, z, 0.079, 19, 0.079, steel, 0, 0, 0, metal);
+          for (let n = 0; n < 8; n++)
+            box(
+              x + sign * 0.34,
+              10.2 + n * 1.6,
+              z,
+              0.064,
+              1.77,
+              0.065,
+              steel,
+              0,
+              0,
+              n % 2 ? 0.398 : -0.398,
+              metal,
+            );
+        }
         for (let r = -2; r <= 2; r++)
           for (let i = -5; i <= 5; i++) {
             box(
-              x + i * 0.53 - j * 0.29,
+              x + i * 0.53 - j * 0.36,
               25 + r * 0.74,
-              z + i * 0.43 * j * k - k * 0.36,
+              z - i * 0.465 * j * k - k * 0.45,
               0.52,
               0.54,
               0.17,
-              "#fffce5",
+              new T.Color("#fffce5").multiplyScalar(5),
               0,
-              -j * k * 0.68,
+              aim,
               0,
               glow,
             );
