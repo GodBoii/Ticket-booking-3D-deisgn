@@ -11,7 +11,8 @@ export function marineCabin(v, model) {
     steel = "#bdc7cd",
     seal = "#262c31";
   const deck = surface("floor"),
-    textile = surface("fabric");
+    textile = v.scan("velour_velvet"),
+    teak = v.scan("teak_veneer", true);
   const glass = new T.MeshStandardMaterial({
     transparent: true,
     opacity: 0.12,
@@ -42,7 +43,11 @@ export function marineCabin(v, model) {
         0.133,
         0.01,
         2 * len,
-        j % 3 ? "#976540" : "#805436",
+        j % 3 ? "#ab774c" : "#865c3e",
+        0,
+        0,
+        0,
+        teak,
       );
     box(k * 0.32, 0.009, 0, 0.033, 0.015, len * 2, "#ffc15c");
     for (let r = 0; r < model.rows; r++) {
@@ -144,34 +149,47 @@ export function marineCabin(v, model) {
     if (c === 0) box(0, 2.317, z - 0.55, a * 2, 0.012, 0.018, steel);
   base();
   for (const k of [-1, 1]) {
-    box(0, 1.17, k * len, a * 2, 2.34, 0.1, white);
+    box(0, 0.47, k * len, 2 * a, 0.94, 0.1, white);
+    box(0, 2.1, k * len, 2 * a, 0.48, 0.1, white);
+    box(0, 1.36, k * len, 1.12, 1.11, 0.1, white);
     box(0, 1.09, k * (len - 0.06), 1.02, 2.16, 0.04, accent);
     curve(0, 1.46, k * (len - 0.09), 0.73, 0.68, 0.04, "#203744");
     box(0, 2.02, k * (len - 0.11), 0.94, 0.26, 0.02, "white", 0, 0, 0, safety);
     for (const j of [-1, 1]) {
-      curve(
-        (j * (a + 0.49)) / 2,
-        1.42,
-        k * (len - 0.055),
-        a - 0.82,
-        0.95,
-        0.055,
-        seal,
-      );
-      curve(
-        (j * (a + 0.49)) / 2,
-        1.42,
-        k * (len - 0.08),
-        a - 0.9,
-        0.86,
-        0.036,
-        "white",
+      const x = (j * (a + 0.56)) / 2;
+      for (const y of [0.952, 1.848])
+        box(x, y, k * len, a - 0.56, 0.062, 0.11, seal);
+      for (const side of [-1, 1])
+        box(
+          x + (side * (a - 0.61)) / 2,
+          1.4,
+          k * len,
+          0.067,
+          0.92,
+          0.127,
+          seal,
+        );
+      box(x, 1.4, k * len, a - 0.61, 0.9, 0.014, "#84bacc", 0, 0, 0, glass);
+      cyl(
+        x,
+        1.005,
+        k * (len - 0.1),
+        0.035,
+        a - 0.61,
+        0.035,
+        steel,
         0,
         0,
-        0,
-        v.photo(3),
+        Math.PI / 2,
+        metal,
       );
     }
+  }
+  for (const j of [-1, 0, 1]) {
+    const lamp = new T.SpotLight(0xffeacb, 3.6, 5, 1.17, 0.8);
+    lamp.position.set(0, 2.17, j * len * 0.62);
+    lamp.target.position.set(0, 0, j * len * 0.62);
+    v.scene.add(lamp, lamp.target);
   }
   v.seatFabric = textile;
   v.safety = safety;
