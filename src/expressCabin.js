@@ -1,3 +1,4 @@
+import { surface, vehicleFinish } from "./finishes";
 import * as T from "three";
 import { trips } from "./data";
 
@@ -28,7 +29,9 @@ function upholstery(canvas) {
         c.stroke();
       }
   });
-  return new T.MeshStandardMaterial({ map, roughness: 0.93 });
+  const textile = surface("fabric");
+  textile.map = map;
+  return textile;
 }
 
 export function expressCabin(v, model, train) {
@@ -69,40 +72,18 @@ export function expressCabin(v, model, train) {
     c.font = "26px Arial";
     c.fillText("Lift latch to open tray", 256, 82);
   });
-  // Keep the actual nose, trucks and end doors in the cutaway.
-  v.bowl();
-  train?.traverse((o) => {
-    if (!o.isMesh) return;
-    const mat = o.material.clone();
-    mat.clipIntersection = true;
-    mat.clipShadows = true;
-    mat.clippingPlanes = [
-      new T.Plane(new T.Vector3(0, 0, 1), -half),
-      new T.Plane(new T.Vector3(0, 0, -1), -half),
-      new T.Plane(new T.Vector3(0, -1, 0), 0.52),
-    ];
-    part(
-      o.geometry.clone().applyMatrix4(o.matrixWorld),
-      0,
-      0,
-      0,
-      1,
-      1,
-      1,
-      "white",
-      0,
-      0,
-      0,
-      mat,
-    );
+  coachCutaway(v, train, half);
+  const carpet = surface("carpet");
+  const glazing = new T.MeshStandardMaterial({
+    transparent: true,
+    opacity: 0.105,
+    roughness: 0.15,
+    metalness: 0.32,
+    depthWrite: false,
   });
-  for (const x of [-0.873, 0.873])
-    box(x, -1.408, 0, 0.085, 0.134, 32, trim, 0, 0, 0, metal);
-  for (let j = -25; j <= 25; j++)
-    box(0, -1.537, j * 0.625, 2.76, 0.126, 0.256, "#918f86");
-  base();
-  box(0, -0.08, 0, 3.344, 0.16, half * 2, "#747882");
-  box(0, 0.004, 0, 0.709, 0.009, half * 2, "#545d68");
+  const anodised = surface("steel");
+  box(0, -0.08, 0, 3.344, 0.16, half * 2, "#747882", 0, 0, 0, carpet);
+  box(0, 0.004, 0, 0.709, 0.009, half * 2, "#545d68", 0, 0, 0, carpet);
   for (const s of [-1, 1]) {
     const x = s * 1.592;
     box(s * 0.348, 0.009, 0, 0.023, 0.008, half * 2, "#c1c5be");
@@ -114,6 +95,21 @@ export function expressCabin(v, model, train) {
     box(x, 2.011, 0, 0.159, 0.619, half * 2, white);
     for (let r = 0; r < model.rows; r++) {
       const z = model.seats[r * model.cols].z;
+      box(x, 1.237, z, 0.008, 0.932, 1.01, "#538296", 0, 0, 0, glazing);
+      for (const d of [-0.39, 0.39])
+        curve(
+          x - s * 0.095,
+          1.653,
+          z + d,
+          0.031,
+          0.042,
+          0.049,
+          trim,
+          0,
+          0,
+          0,
+          anodised,
+        );
       const row = canvas(512, 100, (c) => {
         c.fillStyle = "#17385c";
         c.fillRect(0, 0, 512, 100);
@@ -175,6 +171,19 @@ export function expressCabin(v, model, train) {
           );
       }
     }
+    for (let k = 0; k < 5; k++)
+      cyl(
+        s * (0.887 + k * 0.122),
+        1.934,
+        0,
+        0.021,
+        2 * half,
+        trim,
+        Math.PI / 2,
+        0,
+        0,
+        metal,
+      );
     curve(s * 1.168, 1.899, 0, 0.73, 0.067, 2 * half, "#b5c3cb");
     curve(s * 0.819, 1.913, 0, 0.078, 0.108, 2 * half, white);
     cyl(
@@ -324,4 +333,40 @@ export function expressSeat(
   for (let j = 0; j < 6; j++)
     box(x, 0.463 + j * 0.025, z + 0.347, 0.445, 0.009, 0.013, steelColor);
   curve(x, 0.205, z + 0.347, 0.353, 0.053, 0.129, ink, -0.336);
+}
+
+export function coachCutaway(v, train, half) {
+  const { part, box, base, metal } = v;
+  // Keep the actual nose, trucks and end doors in the cutaway.
+  v.bowl();
+  train?.traverse((o) => {
+    if (!o.isMesh) return;
+    const mat = vehicleFinish(o.material.clone());
+    mat.clipIntersection = true;
+    mat.clipShadows = true;
+    mat.clippingPlanes = [
+      new T.Plane(new T.Vector3(0, 0, 1), -half),
+      new T.Plane(new T.Vector3(0, 0, -1), -half),
+      new T.Plane(new T.Vector3(0, -1, 0), 0.52),
+    ];
+    part(
+      o.geometry.clone().applyMatrix4(o.matrixWorld),
+      0,
+      0,
+      0,
+      1,
+      1,
+      1,
+      "white",
+      0,
+      0,
+      0,
+      mat,
+    );
+  });
+  for (const x of [-0.873, 0.873])
+    box(x, -1.408, 0, 0.085, 0.134, 32, trim, 0, 0, 0, metal);
+  for (let j = -25; j <= 25; j++)
+    box(0, -1.537, j * 0.625, 2.76, 0.126, 0.256, "#918f86");
+  base();
 }
