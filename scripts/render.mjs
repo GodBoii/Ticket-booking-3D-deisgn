@@ -2,10 +2,10 @@
 import { chromium } from "playwright";
 import { mkdir } from "node:fs/promises";
 import assert from "node:assert/strict";
-await mkdir("renders", { recursive: true });
+const output = process.env.RENDER_DIR || "renders";
+await mkdir(output, { recursive: true });
 const b = await chromium.launch({
   channel: "chrome",
-  args: ["--enable-unsafe-swiftshader"],
 });
 try {
   const p = await b.newPage({
@@ -16,6 +16,9 @@ try {
   p.setDefaultTimeout(12000);
   const errors = [];
   p.on("pageerror", (e) => errors.push(e.message));
+  p.on("console", (m) => {
+    if (m.type() === "error") errors.push(m.text());
+  });
   await p.goto(process.env.SEATLY_URL || "http://127.0.0.1:4826");
   const click = (name) => p.getByRole("button", { name, exact: true }).click();
   const snap = async (name) => {
@@ -25,42 +28,82 @@ try {
     });
     await p
       .locator(".scene canvas[aria-label]")
-      .screenshot({ path: "renders/" + name + ".jpg", quality: 93 });
+      .screenshot({ path: output + "/" + name + ".jpg", quality: 93 });
     await style.evaluate((s) => s.remove());
   };
   for (const [type, i, name] of [
+    [0, 0, "a320"],
     [1, 0, "express"],
     [1, 1, "mumbai-local"],
     [2, 1, "karnataka-sarige"],
     [2, 0, "private-sleeper"],
   ]) {
     await p.locator(".card").nth(type).click();
-    await p.locator(".services button").nth(i).click();
-    await p.locator("canvas[aria-label]").waitFor();
+    if (type !== 0) await p.locator(".services button").nth(i).click();
+    const canvas = p.locator("canvas[aria-label]");
+    await canvas.waitFor();
+    const result = await canvas.evaluate((c) => {
+      const gl = c.getContext("webgl2");
+      const info = gl.getExtension("WEBGL_debug_renderer_info");
+      return {
+        power: gl.getContextAttributes().powerPreference,
+        renderer: info
+          ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL)
+          : gl.getParameter(gl.RENDERER),
+        lost: gl.isContextLost(),
+      };
+    });
+    assert.equal(result.power, "high-performance");
+    assert.equal(result.lost, false);
+    console.log(name, result.renderer);
     await click("Toggle fullscreen");
     await click("Exterior");
-    await snap(name);
+    await snap(type === 0 ? name + "-exterior" : name);
     await click("Choose seats");
     await snap(name + "-layout");
-    await click("Map");
-    const choice = {
-      express: "6B",
-      "mumbai-local": "5B",
-      "karnataka-sarige": "6C",
-      "private-sleeper": "L3A",
-    }[name];
-    const seat = p.getByRole("button", {
-      name: new RegExp("^" + choice + " "),
-    });
-    if (await seat.isEnabled()) await seat.click();
-    else await p.locator(".map button:enabled").nth(9).click();
-    await click("Preview in 3D");
-    await snap(name + "-interior");
-    const before = await p.locator(".detail b").innerText();
-    await click("Next seat");
-    assert.notEqual(await p.locator(".detail b").innerText(), before);
-    await click("Previous seat");
-    assert.equal(await p.locator(".detail b").innerText(), before);
+    const previews = {
+      a320: [
+        ["6C", "6C"],
+        ["6A", "6A"],
+        ["1D", "1D"],
+        ["12F", "12F"],
+      ],
+      express: [
+        ["6B", "interior"],
+        ["6A", "platform"],
+        ["4D", "track"],
+        ["1B", "executive"],
+      ],
+      "mumbai-local": [
+        ["5C", "interior"],
+        ["5A", "platform"],
+        ["6D", "reverse"],
+        ["6F", "track"],
+      ],
+      "karnataka-sarige": [["6C", "interior"]],
+      "private-sleeper": [["L3A", "interior"]],
+    };
+    for (const [choice, suffix] of previews[name]) {
+      await click("Map");
+      const seat = p.getByRole("button", {
+        name: new RegExp("^" + choice + " "),
+      });
+      if (await seat.isEnabled()) await seat.click();
+      else if (type === 0) {
+        await click("3D");
+        console.warn("Skipped reserved seat", choice);
+        continue;
+      } else await p.locator(".map button:enabled").nth(9).click();
+      await click("Preview in 3D");
+      await snap(name + "-" + suffix);
+    }
+    if (type !== 0) {
+      const before = await p.locator(".detail b").innerText();
+      await click("Next seat");
+      assert.notEqual(await p.locator(".detail b").innerText(), before);
+      await click("Previous seat");
+      assert.equal(await p.locator(".detail b").innerText(), before);
+    }
     await click("Toggle fullscreen");
     await p.locator(".brand").click();
     console.log(name);
@@ -72,7 +115,7 @@ try {
   await click("Next seat");
   await p.waitForTimeout(500);
   await p.screenshot({
-    path: "renders/mobile.jpg",
+    path: output + "/mobile.jpg",
     quality: 85,
     fullPage: true,
   });
