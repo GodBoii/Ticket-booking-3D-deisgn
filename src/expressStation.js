@@ -1,3 +1,5 @@
+import { localStops, localSigns, mumbaiDistrict } from "./mumbai";
+import { finish, surface } from "./finishes";
 import * as T from "three";
 import { lettering } from "./india";
 
@@ -7,19 +9,21 @@ const stations = [
   ["சென்னை சென்ட்ரல்", "CHENNAI CENTRAL", "MYSURU"],
 ];
 
-export function expressStation(scene, source, coach, model, texture, maps) {
+export function railStation(scene, source, coach, model, texture, maps) {
   const group = new T.Group(),
     yard = new T.Group();
   scene.add(group, yard);
-  const [local, name, destination] = stations[model.trip];
+  const [local, name, destination] = (model.local ? localStops : stations)[
+    model.trip
+  ];
   const steel = "#555d62",
     cream = "#efe5cf",
-    blue = "#164881",
+    blue = model.local ? "#386276" : "#164881",
     red = "#a73d30";
   const geometry = new T.BoxGeometry(),
     batches = new Map();
-  const paint = new T.MeshStandardMaterial({ roughness: 0.77 });
-  const iron = new T.MeshStandardMaterial({ roughness: 0.42, metalness: 0.56 });
+  const paint = surface("stone");
+  const iron = surface("steel");
   const light = new T.MeshBasicMaterial();
   const helper = new T.Object3D();
   function block(x, y, z, w, h, d, color, mat = paint, rz = 0, rx = 0) {
@@ -66,61 +70,64 @@ export function expressStation(scene, source, coach, model, texture, maps) {
   rear.rotation.y = Math.PI;
   rear.position.z = 7 * 21.18;
   group.add(rear);
-  for (const s of [-1, 1]) {
-    const angle = (s * Math.PI) / 2;
-    sign(
-      group,
-      "वंदे भारत",
-      s * 1.748,
-      0.718,
-      -9.37,
-      1.45,
-      0.356,
-      angle,
-      "#ffffff",
-      "#163877",
-    );
-    for (let i = 0; i <= 6; i++) {
-      const z = i * 21.18;
+  if (model.local) localSigns(group, sign, model.trip);
+  else {
+    for (const s of [-1, 1]) {
+      const angle = (s * Math.PI) / 2;
       sign(
         group,
-        "भारतीय रेल    INDIAN RAILWAYS",
-        s * 1.724,
-        0.195,
-        z,
-        4.05,
-        0.28,
+        "वंदे भारत",
+        s * 1.748,
+        0.718,
+        -9.37,
+        1.45,
+        0.356,
         angle,
         "#ffffff",
-        "#113c89",
+        "#163877",
       );
-      sign(
-        group,
-        "C" + (i + 1) + "   •   " + destination,
-        s * 1.729,
-        1.991,
-        z - 6.42,
-        1.93,
-        0.227,
-        angle,
-        "#0b1016",
-        "#ffae26",
-      );
+      for (let i = 0; i <= 6; i++) {
+        const z = i * 21.18;
+        sign(
+          group,
+          "भारतीय रेल    INDIAN RAILWAYS",
+          s * 1.724,
+          0.195,
+          z,
+          4.05,
+          0.28,
+          angle,
+          "#ffffff",
+          "#113c89",
+        );
+        sign(
+          group,
+          "C" + (i + 1) + "   •   " + destination,
+          s * 1.729,
+          1.991,
+          z - 6.42,
+          1.93,
+          0.227,
+          angle,
+          "#0b1016",
+          "#ffae26",
+        );
+      }
     }
+    // Small builder badge below the national colours.
+    sign(
+      group,
+      "ICF",
+      0,
+      0.527,
+      -12.694,
+      0.322,
+      0.125,
+      Math.PI,
+      "#ffffff",
+      "#103579",
+    );
   }
-  // Small builder badge below the national colours.
-  sign(
-    group,
-    "ICF",
-    0,
-    0.527,
-    -12.694,
-    0.322,
-    0.125,
-    Math.PI,
-    "#ffffff",
-    "#103579",
-  );
   // Soft occlusion under the chassis in addition to the directional shadows.
   const contact = document.createElement("canvas");
   contact.width = 128;
@@ -153,6 +160,8 @@ export function expressStation(scene, source, coach, model, texture, maps) {
     map: texture(0, 3, 54),
     color: "#fff1e1",
   });
+  finish(ballast, "stone", 1.3, 0.021, 0.94, 0.02);
+  finish(paving, "stone", 1.75, 0.004, 0.68, 0.025);
   block(0, -1.765, 44, 320, 0.18, 330, "#a49e89");
   for (const x of [0, 5.38, 10.76, -14.7]) {
     block(x, -1.632, 46, 5.38, 0.143, 277, "white", ballast);
@@ -175,10 +184,18 @@ export function expressStation(scene, source, coach, model, texture, maps) {
         0.253,
         j % 4 ? "#aaa397" : "#898783",
       );
-    for (const y of [4.19, 5.24])
-      block(x, y, 46, 0.021, 0.021, 277, "#312d2c", iron);
-    for (let j = -18; j < 37; j++)
-      block(x, 4.715, j * 5, 0.012, 1.05, 0.012, steel, iron);
+    block(x, 4.19, 46, 0.018, 0.018, 277, "#584637", iron);
+    // Parabolic messenger between portals, with droppers to the contact wire.
+    for (let z = -95; z < 180; z += 25) {
+      const height = (i) => 5.24 - (0.57 * 4 * i * (10 - i)) / 100;
+      for (let i = 0; i < 10; i++) {
+        const a = z + i * 2.5,
+          h = height(i);
+        beam([x, h, a], [x, height(i + 1), a + 2.5], 0.021, "#403a34");
+        if (i % 2 === 1)
+          block(x, (h + 4.19) / 2, a, 0.011, h - 4.19, 0.011, steel, iron);
+      }
+    }
   }
   for (let z = -70; z < 180; z += 25) {
     for (const x of [-2.95, 13.74]) {
@@ -215,6 +232,8 @@ export function expressStation(scene, source, coach, model, texture, maps) {
     const face = (-side * Math.PI) / 2;
     block(X(4.85), -1.01, 37, 9.7, 1.28, 225, "#786d60");
     block(X(4.85), -0.339, 37, 9.7, 0.064, 225, "white", paving);
+    for (let d = 1.5; d < 9.6; d += 0.75)
+      block(X(d), -0.303, 37, 0.015, 0.006, 225, "#776757");
     for (let j = -49; j < 100; j++) {
       block(edge, -0.821, 1.5 * j, 0.104, 0.862, 1.498, j % 2 ? cream : red);
       block(X(0.169), -0.355, j * 1.5, 0.416, 0.112, 1.485, "#c1b7a5");
@@ -248,7 +267,7 @@ export function expressStation(scene, source, coach, model, texture, maps) {
           block(c + k * l, 3.54 + l * 0.147, z, 0.074, 0.112, 8, steel);
         block(c + k * 2.64, 3.27, z, 0.11, 0.064, 2.27, "#fff4d2", light);
       }
-      if (j % 3 === 0 || j === -2) {
+      if (!model.local && (j % 3 === 0 || j === -2)) {
         const a = X(1.78);
         for (const dz of [-1.931, 1.931])
           block(a, 0.947, z + dz, 0.084, 2.51, 0.083, "#353432");
@@ -352,6 +371,8 @@ export function expressStation(scene, source, coach, model, texture, maps) {
       block(X(9.18), 3.47, z, 0.743, 0.234, 8, cream);
     }
   }
+  if (model.local)
+    mumbaiDistrict({ block, beam, sign, iron, yard, maps, labels, model });
   // Trackside cable ducts and inspection covers.
   for (const x of [2.68, 8.05]) {
     block(x, -1.537, 24, 0.421, 0.079, 174, "#7f776b");
@@ -407,6 +428,24 @@ export function expressStation(scene, source, coach, model, texture, maps) {
       );
     }
   }
+  // Two sizes of granite ballast break up the straight edge of the sleeper bed.
+  for (let i = 1; i < 4200; i++) {
+    const x = ((i * 1.324717957) % 1) * 15 - 2.2,
+      z = ((i * 0.75487766) % 1) * 51 - 32;
+    const r = 0.027 + (0.03 * (i % 7)) / 7;
+    block(
+      x,
+      -1.542,
+      z,
+      r,
+      0.033,
+      r * 1.18,
+      ["#635e59", "#787572", "#514e48", "#908c80"][i % 4],
+      paint,
+      i * 0.4,
+      i * 0.17,
+    );
+  }
   for (const [mat, items] of batches) {
     const mesh = new T.InstancedMesh(geometry, mat, items.length);
     items.forEach(([matrix, color], i) => {
@@ -417,11 +456,51 @@ export function expressStation(scene, source, coach, model, texture, maps) {
     mesh.receiveShadow = true;
     yard.add(mesh);
   }
+  // One probe beside the cab captures the real canopies, wires and platform.
+  // Clone only glazing, since the rest of the coach materials are cached.
+  const glazing = new Map();
+  group.traverse((o) => {
+    if (!o.isMesh || !["windscreen", "visor"].includes(o.material.name)) return;
+    if (!glazing.has(o.material)) {
+      const glass = o.material.clone();
+      glass.metalness = 0.58;
+      glass.roughness = 0.105;
+      glass.envMapIntensity = 0.69;
+      glazing.set(o.material, glass);
+    }
+    o.material = glazing.get(o.material);
+  });
+  let probe;
   yard.visible = false;
   return {
     group,
     yard,
+    reflect(renderer) {
+      if (probe || !group.visible || !yard.visible) return;
+      probe = new T.WebGLCubeRenderTarget(128, {
+        generateMipmaps: true,
+        minFilter: T.LinearMipmapLinearFilter,
+      });
+      const camera = new T.CubeCamera(0.15, 115, probe);
+      camera.position.set(1.83, 1.47, -10.9);
+      group.visible = false;
+      const previous = scene.background;
+      scene.background = new T.Color("#afcfeb");
+      try {
+        camera.update(renderer, scene);
+      } finally {
+        scene.background = previous;
+        group.visible = true;
+        renderer.shadowMap.needsUpdate = true;
+      }
+      for (const glass of glazing.values()) {
+        glass.envMap = probe.texture;
+        glass.needsUpdate = true;
+      }
+    },
     dispose() {
+      probe?.dispose();
+      for (const glass of glazing.values()) glass.dispose();
       for (const obj of [...group.children]) if (obj.isGroup) group.remove(obj);
       for (const root of [yard, group]) {
         root.traverse((o) => {
