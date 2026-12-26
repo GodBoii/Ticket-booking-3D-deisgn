@@ -1,6 +1,8 @@
+import { localCabin, localSeat } from "./localCabin";
+import { surface } from "./finishes";
 import { expressCabin, expressSeat } from "./expressCabin";
 import { airCabin, airSeat } from "./aircraft";
-import { indiaCabin, commuterSeat, lettering } from "./india";
+import { busCabin, busSeat, lettering } from "./india";
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { venue } from "./venue";
@@ -11,20 +13,19 @@ export function build(scene, type, model, refresh, recliner, vehicleModel) {
     textures = [],
     geometry = {},
     materials = {};
-  const metal = new T.MeshStandardMaterial({
-    roughness: 0.28,
-    metalness: 0.72,
-  });
-  const satin = new T.MeshStandardMaterial({ roughness: 0.54, metalness: 0.1 });
+  const detailed = type === 0 || type === 1;
+  const metal = detailed
+    ? surface("steel")
+    : new T.MeshStandardMaterial({
+        roughness: 0.28,
+        metalness: 0.72,
+      });
+  const satin = detailed
+    ? surface("paint")
+    : new T.MeshStandardMaterial({ roughness: 0.54, metalness: 0.1 });
   const glow = new T.MeshBasicMaterial();
   const unit = new T.BoxGeometry(),
-    soft = new RoundedBoxGeometry(
-      1,
-      1,
-      1,
-      type === 0 || model.service?.model === "vande" ? 2 : 1,
-      0.18,
-    ),
+    soft = new RoundedBoxGeometry(1, 1, 1, detailed ? 2 : 1, 0.18),
     round = new T.CylinderGeometry(0.5, 0.5, 1, 36);
   const rear = new T.Group(),
     bowl = new T.Group(),
@@ -115,7 +116,8 @@ export function build(scene, type, model, refresh, recliner, vehicleModel) {
   if (type === 0) airCabin(view, model, vehicleModel);
   else if (model.service?.model === "vande")
     expressCabin(view, model, vehicleModel);
-  else if (type === 1 || model.publicBus) indiaCabin(view, type, model);
+  else if (model.local) localCabin(view, model, vehicleModel);
+  else if (model.publicBus) busCabin(view, model);
   else if (type < 4) vehicle(view, type, model);
   else {
     venue(view, type, model);
@@ -161,7 +163,8 @@ export function build(scene, type, model, refresh, recliner, vehicleModel) {
       );
     if (type === 0) airSeat(view, s);
     else if (model.service?.model === "vande") expressSeat(view, s);
-    else if (model.publicBus || model.local) commuterSeat(view, s, model.local);
+    else if (model.local) localSeat(view, s);
+    else if (model.publicBus) busSeat(view, s);
     else if (!recliner) chair(view, s, type);
     else
       recliner.traverse((o) => {
@@ -195,7 +198,8 @@ export function build(scene, type, model, refresh, recliner, vehicleModel) {
       mesh.setMatrixAt(i, matrix);
       mesh.setColorAt(i, new T.Color(color));
     });
-    mesh.castShadow = m !== glow && !m.map;
+    mesh.castShadow =
+      !m.transparent && m !== glow && (!m.map || m.isMeshStandardMaterial);
     mesh.receiveShadow = true;
     parent.add(mesh);
     if (list.some((item) => item.seat)) pieces.push({ mesh, list });
