@@ -1,4 +1,5 @@
 """Road, rail, water and cabin assets. See fleet.py for the Blender setup."""
+from sleeper import coach
 from fleet import start, finish, loft, beam, box, strip, cos, sin, pi
 
 def wheels(x,y,z,r):
@@ -9,54 +10,6 @@ def wheels(x,y,z,r):
             a=i*pi*.2
             u,v=y+.32*r*cos(a),z+.32*r*sin(a)
             beam('rubber',(s*(x+.175),u,v),(s*(x+.187),u,v),.033,8)
-
-def coach():
-    start()
-    box('midnight',0,.91,0,2.69,3.38,13.48,.265)
-    box('glass',0,1.55,-.035,2.73,2.02,13.48,.225)
-    box('aluminium',0,2.54,0,2.58,.16,13.08,.079)
-    box('pearl',0,2.68,.06,2.21,.27,6.44,.12)
-    box('glass',0,1.03,-6.664,2.53,2.44,.35,.16,rx=.058)
-    box('midnight',0,-.394,-6.71,2.56,.76,.26,.12)
-    box('rubber',0,-.581,-6.843,1.66,.285,.04,.016)
-    for i in range(5):
-        box('graphite',0,-.49-i*.047,-6.871,1.59,.014,.017)
-    box('saffron',0,-.56,-6.89,.44,.14,.02)
-    for z in [-4.38,3.42,4.78]:
-        wheels(1.28,-.64,z,.576)
-    for s in [-1,1]:
-        box('chrome',.57*s,-.224,-6.865,1.16,.035,.052,rz=s*.158)
-        box('lamp',.97*s,-.242,-6.868,.47,.077,.052,rz=s*.178)
-        box('lamp',1.108*s,-.504,-6.853,.14,.076,.03)
-        beam('graphite',(.48*s,-.035,-6.886),(.93*s,.6,-6.864),.02)
-        beam('midnight',(1.19*s,2.12,-6.5),(1.62*s,2,-7.12),.064)
-        beam('midnight',(1.62*s,2,-7.12),(1.62*s,1.5,-7.29),.064)
-        box('midnight',s*1.62,1.37,-7.24,.23,.71,.2,.088,rx=.17)
-        for j in range(9):
-            z=-5.88+j*1.43
-            box('tint',1.365*s,1.57,z,.02,1.58,1.377,.009)
-            box('graphite',1.365*s,1.58,z+.69,.025,1.62,.033)
-            box('aluminium',1.374*s,1.55,z,.017,.027,1.4)
-        for i in range(7):
-            z=-3.29+.871*i
-            box('midnight',1.35*s,-.22,z,.031,.87,.86,.013)
-            box('chrome',1.37*s,.09,z,.025,.027,.17)
-        for z in [-5.72,-3,2,6]:
-            box('copper',1.375*s,-.5,z,.015,.042,.17)
-        box('chrome',1.37*s,.529,0,.021,.059,12.9)
-        box('ocean',1.37*s,.259,.3,.021,.14,12.6)
-        box('gold',1.376*s,.38,.2,.024,.039,12.8)
-        for i in range(42):
-            z=-5.25+i*.247
-            y=.33+.54*sin(.41*z)
-            box('gold',s*1.406,y,z,.015,.089,.267,rx=-.21*cos(.41*z))
-            box('gold',s*1.407,y-.12,z,.011,.019,.27,rx=-.21*cos(.41*z))
-        box('graphite',1.365*s,.85,-5.68,.058,2.82,.968,.028)
-        box('glass',1.4*s,.85,-5.68,.024,2.72,.889,.01)
-        for j in range(10):
-            box('graphite',1.36*s,-.49+j*.056,6,.022,.028,.92)
-        box('port',1.193*s,.39,6.72,.122,1.44,.071,.035)
-    finish('coach')
 
 def train(car=False):
     start()
