@@ -14,6 +14,8 @@ export function contactLighting(renderer, camera) {
   );
   const target = new T.WebGLRenderTarget(1, 1, {
     type: T.HalfFloatType,
+    generateMipmaps: true,
+    minFilter: T.LinearMipmapLinearFilter,
     samples: samples.includes(4) ? 4 : 0,
     depthTexture: new T.DepthTexture(1, 1, T.UnsignedIntType),
   });
@@ -68,6 +70,17 @@ export function contactLighting(renderer, camera) {
        vec3 p=point(screen);
        if(p.z> -65. && c.a>.1){
          c.rgb*=occlusion(p);
+       }
+       if(c.a>.1){
+         // Approximate light scatter from the brightest surfaces using the
+         // already resolved HDR frame. Avoid bleeding onto transparent UI.
+         vec3 local=textureLod(colour,screen,2.6).rgb;
+         vec3 broad=textureLod(colour,screen,4.5).rgb;
+         vec3 bloom=max(local-.67,0.)*.095+max(broad-.42,0.)*.082;
+         c.rgb+=min(bloom,vec3(.16));
+         float luma=dot(c.rgb,vec3(.2126,.7152,.0722));
+         c.rgb=mix(c.rgb*vec3(.91,.957,1.035),c.rgb*vec3(1.054,1.02,.98),smoothstep(.025,.62,luma));
+         c.rgb*=1.-.33*dot(screen-.5,screen-.5);
          // A soft shoulder retains the shape of bright paint and polished trim.
          vec3 high=max(c.rgb-.735,0.);
          c.rgb=min(c.rgb,vec3(.735))+high/(1.+high*3.77);
@@ -83,7 +96,7 @@ export function contactLighting(renderer, camera) {
       const { width, height } = renderer.domElement;
       target.setSize(width, height);
       material.uniforms.pixel.value.set(1 / width, 1 / height);
-      material.uniforms.strength.value = exterior ? 1.79 : 1.48;
+      material.uniforms.strength.value = exterior ? 2.1 : 1.92;
       renderer.setRenderTarget(target);
       renderer.render(scene, camera);
       renderer.setRenderTarget(null);
