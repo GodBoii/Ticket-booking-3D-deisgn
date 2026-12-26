@@ -1,3 +1,10 @@
+import {
+  bookingPath,
+  categoryPath,
+  navigate,
+  parseRoute,
+  returnTo,
+} from "./routes";
 import React, {
   useEffect,
   useState,
@@ -48,6 +55,7 @@ import "@fontsource-variable/manrope";
 import "@fontsource-variable/fraunces";
 import "@fontsource-variable/fraunces/wght-italic.css";
 import "./style.css";
+import "./pages.css";
 const Scene = lazy(() => import("./Scene"));
 function startingPrice(type, section) {
   return Math.min(
@@ -136,55 +144,32 @@ function Home({ choose, filter, setFilter }) {
     </main>
   );
 }
-function Modal({ title, close, children, busy = false }) {
-  const ref = useRef();
-  React.useLayoutEffect(() => {
-    const d = ref.current;
-    d.showModal();
-    return () => d.close();
-  }, []);
-  function dismiss(e) {
-    e.preventDefault();
-    const dialog = ref.current;
-    if (busy || dialog.classList.contains("closing")) return;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches)
-      return close();
-    dialog.classList.add("closing");
-    const exit = dialog.animate(
-      [
-        { opacity: 1, scale: 1 },
-        { opacity: 0, scale: 0.97 },
-      ],
-      { duration: 140, easing: "ease-in", fill: "forwards" },
-    );
-    exit.onfinish = () => {
-      if (dialog.isConnected) close();
+function Page({ title, close, children, busy = false, wide = false }) {
+  useEffect(() => {
+    const escape = (e) => {
+      if (e.key === "Escape" && !busy) close();
     };
-  }
+    window.addEventListener("keydown", escape);
+    return () => window.removeEventListener("keydown", escape);
+  }, [busy, close]);
   return (
-    <dialog
-      ref={ref}
-      onCancel={dismiss}
+    <section
+      className={"routePage" + (wide ? " fleetPage" : "")}
       aria-label={title}
-      onClick={(e) => {
-        if (e.target === ref.current) dismiss(e);
-      }}
     >
-      <section>
-        <div className="row">
-          <h2>{title}</h2>
-          <button
-            className="round"
-            aria-label="Close"
-            disabled={busy}
-            onClick={dismiss}
-          >
-            <X />
-          </button>
-        </div>
-        {children}
-      </section>
-    </dialog>
+      <div className="pageHeading">
+        <button
+          className="round"
+          aria-label="Back"
+          disabled={busy}
+          onClick={close}
+        >
+          <ArrowLeft />
+        </button>
+        <h1>{title}</h1>
+      </div>
+      {children}
+    </section>
   );
 }
 async function api(path, method = "GET", body) {
@@ -283,7 +268,7 @@ function BusPicker({ initial, select }) {
           : "smooth",
     });
   };
-  // The parent dialog has no layout until showModal() runs.
+  // Keep the current bus centered when the page changes width.
   useEffect(() => {
     const target = track.current;
     const observer = new ResizeObserver(() => {
@@ -442,18 +427,40 @@ function BusPicker({ initial, select }) {
 }
 
 function App() {
-  const [pick, choose] = useState(null),
-    [popup, show] = useState(null),
-    [tickets, setTickets] = useState([]),
+  const [route, setRoute] = useState(() => parseRoute(location.hash));
+  const [tickets, setTickets] = useState([]),
     [error, fail] = useState("");
-  const type = pick?.type;
+  useEffect(() => {
+    const sync = () => setRoute(parseRoute(location.hash));
+    window.addEventListener("popstate", sync);
+    window.addEventListener("seatly-route", sync);
+    return () => {
+      window.removeEventListener("popstate", sync);
+      window.removeEventListener("seatly-route", sync);
+    };
+  }, []);
+  const { page, type, section } = route;
+  const booking = section !== undefined;
   const [filter, setFilter] = useState(0);
+  const ticket =
+    page === "ticket" ? tickets.find((t) => t.id === route.id) : null;
+  const chooser = page === "fleet";
   useEffect(() => {
     window.scrollTo(0, 0);
-  }, [pick]);
+    document.title =
+      ({
+        home: "Pick your seat",
+        tickets: "My tickets",
+        ticket: "Reservation confirmed",
+        help: "How it works",
+        review: "Review booking",
+        details: "Booking details",
+      }[page] ||
+        services[type]?.[section]?.title ||
+        types[type]) + " · Seatly";
+  }, [page, type, section]);
   function start(i) {
-    if (services[i]) show(i);
-    else choose({ type: i, section: 0 });
+    navigate(categoryPath(i));
   }
   async function refresh() {
     try {
@@ -468,21 +475,21 @@ function App() {
   }, []);
   function openTickets() {
     refresh();
-    show("tickets");
+    navigate("/tickets");
   }
   async function cancel(id) {
     try {
       await api("tickets/" + id, "DELETE", {});
       await refresh();
-      show("tickets");
+      navigate("/tickets", { replace: true });
     } catch {
       fail("Cancellation failed. Check your connection.");
     }
   }
   return (
     <>
-      <header>
-        <button className="brand" onClick={() => choose(null)}>
+      <header className={page === "scene" ? "sceneHeader" : ""}>
+        <button className="brand" onClick={() => navigate("/")}>
           <img src="/mark.svg" alt="" />
           Seatly
         </button>
@@ -490,7 +497,7 @@ function App() {
           <button
             className="helpButton"
             aria-label="Help"
-            onClick={() => show("help")}
+            onClick={() => navigate("/help")}
           >
             <CircleHelp size={18} /> <span>How it works</span>
           </button>
@@ -500,107 +507,100 @@ function App() {
           </button>
         </nav>
       </header>
-      {!pick ? (
+      {page === "home" && (
         <Home choose={start} filter={filter} setFilter={setFilter} />
-      ) : (
+      )}
+      {booking && (
         <Booking
-          key={type + "-" + pick.section}
+          key={type + "-" + section}
+          page={page}
           type={type}
-          initialSection={pick.section}
-          switchType={() => show(type)}
-          back={() => choose(null)}
+          initialSection={section}
+          switchType={() => navigate(categoryPath(type), { initial: section })}
+          back={() => navigate("/")}
           done={(t) => {
+            setTickets((old) => [t, ...old.filter((p) => p.id !== t.id)]);
+            navigate("/tickets/" + t.id, { replace: true });
             refresh();
-            show(t);
           }}
         />
       )}
-      {typeof popup === "number" ? (
-        <Modal
+      {chooser ? (
+        <Page
+          wide
           title={
-            popup === 3
-              ? "Which boat?"
-              : popup === 1
-                ? "Which train?"
-                : "Which bus?"
+            type === 3
+              ? "Choose a boat"
+              : type === 1
+                ? "Choose a train"
+                : "Choose a bus"
           }
-          close={() => show(null)}
+          close={() => returnTo()}
         >
-          {popup === 2 ? (
+          {type === 2 ? (
             <BusPicker
-              initial={pick?.type === 2 ? pick.section : 0}
+              initial={history.state?.initial ?? 0}
               select={(section) => {
-                choose({ type: 2, section });
-                show(null);
+                navigate(bookingPath(2, section));
               }}
             />
           ) : (
             <div className="services">
-              {services[popup].map(
-                ({ name, title, description, image }, section) => (
-                  <button
-                    key={name}
-                    onPointerEnter={() =>
-                      import("./assets").then((m) => m.preload(popup, section))
+              {services[type].map(({ name, title, description }, section) => (
+                <button
+                  key={name}
+                  onPointerEnter={() =>
+                    import("./assets").then((m) => m.preload(type, section))
+                  }
+                  onClick={() => {
+                    navigate(bookingPath(type, section));
+                  }}
+                >
+                  <img
+                    className="servicePhoto"
+                    src={
+                      "/fleet/" +
+                      (type === 3
+                        ? "boat-" + section
+                        : services[type][section].model) +
+                      ".webp"
                     }
-                    onClick={() => {
-                      choose({ type: popup, section });
-                      show(null);
-                    }}
-                  >
-                    {popup === 3 ? (
-                      <span
-                        className="servicePhoto"
-                        style={{
-                          background:
-                            "url(/fleet/boat-" +
-                            section +
-                            ".webp) center 53% / cover",
-                        }}
-                      />
-                    ) : (
-                      <span
-                        className="servicePhoto"
-                        style={{
-                          backgroundPosition:
-                            (image % 2) * 100 +
-                            "% " +
-                            Math.floor(image / 2) * 100 +
-                            "%",
-                        }}
-                      />
-                    )}
-                    <div>
-                      <span>{name}</span>
-                      <b>{title}</b>
-                      <span>{description}</span>
-                      <strong>From {money(fares[popup][section])}</strong>
-                    </div>
-                    <ArrowUpRight />
-                  </button>
-                ),
-              )}
+                    alt=""
+                  />
+                  <div>
+                    <span>{name}</span>
+                    <b>{title}</b>
+                    <span>{description}</span>
+                    <strong>From {money(fares[type][section])}</strong>
+                  </div>
+                  <ArrowUpRight />
+                </button>
+              ))}
             </div>
           )}
-        </Modal>
+        </Page>
       ) : (
-        popup && (
-          <Modal
+        !booking &&
+        page !== "home" && (
+          <Page
             title={
-              popup === "help"
+              page === "help"
                 ? "How Seatly works"
-                : popup === "tickets"
+                : page === "tickets"
                   ? "My tickets"
-                  : "Reservation confirmed"
+                  : ticket
+                    ? "Reservation confirmed"
+                    : "Ticket details"
             }
-            close={() => show(null)}
+            close={() => returnTo()}
           >
-            {popup === "help" ? (
+            {page === "help" ? (
               <div className="help">
                 <h3>Choose a trip or event</h3>
                 <p>
-                  Select a category, route or show, then a date and time. Times
-                  are in India Standard Time.
+                  Select a category. Open the fare at the bottom of the scene to
+                  choose a route or show, date and time. Times are in India
+                  Standard Time.
                 </p>
                 <h3>See the view</h3>
                 <p>
@@ -618,7 +618,7 @@ function App() {
             ) : (
               <>
                 {error && <p role="alert">{error}</p>}
-                {popup === "tickets" ? (
+                {page === "tickets" ? (
                   tickets.length ? (
                     tickets.map((t) => (
                       <Pass key={t.id} ticket={t} cancel={cancel} />
@@ -634,8 +634,7 @@ function App() {
                         <button
                           className="primary"
                           onClick={() => {
-                            choose(null);
-                            show(null);
+                            navigate("/");
                           }}
                         >
                           Explore tickets <ArrowRight />
@@ -643,12 +642,16 @@ function App() {
                       </div>
                     )
                   )
+                ) : ticket ? (
+                  <Pass ticket={ticket} cancel={cancel} />
                 ) : (
-                  <Pass ticket={popup} cancel={cancel} />
+                  <button className="primary" onClick={openTickets}>
+                    View my tickets
+                  </button>
                 )}
               </>
             )}
-          </Modal>
+          </Page>
         )
       )}
     </>
@@ -687,27 +690,70 @@ function MapView({ model, inspect, selected, focus, busy, deck, type }) {
     </div>
   );
 }
-function Booking({ type, back, done, initialSection, switchType }) {
-  const [slot, set] = useState({
-      type,
-      trip: 0,
-      section: initialSection,
-      date: day(1),
-      time: timesFor({ type, section: initialSection })[0],
-    }),
-    [selected, select] = useState([]),
+function Booking({ page, type, back, done, initialSection, switchType }) {
+  const path = bookingPath(type, initialSection);
+  const saved = history.state?.draft;
+  const draft =
+    saved?.slot?.type === type &&
+    (isArena(type) || saved.slot.section === initialSection)
+      ? saved
+      : null;
+  const review = page === "review";
+  function showStep(step) {
+    skipOpening.current = true;
+    setWide(false);
+    onStandHover(-1);
+    navigate(path + "/" + step, { draft: { slot, selected, deck } });
+  }
+  function resume() {
+    if (
+      history.state?.from === "#" + path ||
+      (review && history.state?.from === "#" + path + "/details")
+    )
+      returnTo(path);
+    else navigate(path, { replace: true, draft: { slot, selected, deck } });
+  }
+  const [slot, set] = useState(
+      draft?.slot ?? {
+        type,
+        trip: 0,
+        section: initialSection,
+        date: day(1),
+        time: timesFor({ type, section: initialSection })[0],
+      },
+    ),
+    [selected, select] = useState(draft?.selected ?? []),
     [focus, look] = useState(null),
-    [deck, level] = useState(0),
+    [deck, level] = useState(draft?.deck ?? 0),
     [map, toggle] = useState(false),
     [taken, reserve] = useState([]),
-    [review, checkout] = useState(false),
     [sending, send] = useState(false),
     [error, fail] = useState(""),
     [full, expand] = useState(false),
     [noGL, fallback] = useState(false);
   const [wide, setWide] = useState(false),
     [hover, setHover] = useState(null);
-  const summary = useRef(null);
+  useEffect(() => {
+    history.replaceState(
+      { ...history.state, draft: { slot, selected, deck } },
+      "",
+    );
+  }, [page, slot, selected, deck]);
+  useEffect(() => {
+    if (review && !selected.length && !sending)
+      navigate(path, { replace: true });
+  }, [review, selected.length, path, sending]);
+  const skipOpening = useRef(page !== "scene" || !!draft?.selected?.length);
+  const [standHover, onStandHover] = useState(-1);
+  function chooseStand(section) {
+    if (slot.section === section) {
+      reset();
+      return;
+    }
+    skipOpening.current = true;
+    onStandHover(-1);
+    change({ section });
+  }
   const cam = useRef(null),
     key = slotKey(slot);
   const model = useMemo(
@@ -727,6 +773,7 @@ function Booking({ type, back, done, initialSection, switchType }) {
     }
     select(picks.map((s) => s.id));
     inspect(picks[0]);
+    return true;
   }
   function reset() {
     setHover(null);
@@ -763,20 +810,20 @@ function Booking({ type, back, done, initialSection, switchType }) {
   useEffect(() => {
     if (taken.some((x) => selected.includes(x))) {
       select(selected.filter((x) => !taken.includes(x)));
-      checkout(false);
+      if (review) resume();
       fail("Another booking took a seat. Please check your selection.");
     }
   }, [taken]);
   useEffect(() => {
     const escape = (e) => {
-      if (e.key === "Escape" && !document.querySelector("dialog[open]")) {
+      if (e.key === "Escape" && page === "scene") {
         if (full) expand(false);
         else reset();
       }
     };
     window.addEventListener("keydown", escape);
     return () => window.removeEventListener("keydown", escape);
-  }, [full]);
+  }, [full, page]);
   function inspect(s) {
     if (!busy(s)) {
       look(s);
@@ -807,6 +854,7 @@ function Booking({ type, back, done, initialSection, switchType }) {
       reset();
       done(ticket);
     } catch (e) {
+      resume();
       if (e.message === "409") {
         reserve(
           await api("seats?slot=" + encodeURIComponent(key)).catch(() => taken),
@@ -820,7 +868,6 @@ function Booking({ type, back, done, initialSection, switchType }) {
         );
     } finally {
       send(false);
-      checkout(false);
     }
   }
   const added = focus && selected.includes(focus.id);
@@ -849,7 +896,14 @@ function Booking({ type, back, done, initialSection, switchType }) {
           "#9e152d",
         ][type];
   return (
-    <main className="booking">
+    <main
+      className={
+        "booking " +
+        page +
+        "Page" +
+        (full && page === "scene" ? " cleanView" : "")
+      }
+    >
       <div className="toolbar">
         <button className="round" onClick={back} aria-label="All categories">
           <ArrowLeft />
@@ -863,8 +917,10 @@ function Booking({ type, back, done, initialSection, switchType }) {
         )}
       </div>
       <div className="work">
-        <section className={"viewer " + (full ? "full" : "")}>
-          {!map ? (
+        <section
+          className={"viewer " + (full && page === "scene" ? "full" : "")}
+        >
+          {page !== "scene" ? null : !map ? (
             <Suspense fallback={<p>Preparing 3D…</p>}>
               <Scene
                 key={type}
@@ -879,6 +935,9 @@ function Booking({ type, back, done, initialSection, switchType }) {
                   cam,
                   setWide,
                   setHover,
+                  chooseStand,
+                  onStandHover,
+                  skipOpening,
                 }}
                 unavailable={() => {
                   fallback(true);
@@ -968,7 +1027,7 @@ function Booking({ type, back, done, initialSection, switchType }) {
               </button>
             </div>
           )}
-          {focus && !map && model.service && (
+          {focus && !map && (
             <div className="compare">
               <button onClick={() => nextSeat(-1)} aria-label="Previous seat">
                 <ArrowLeft size={17} />
@@ -1019,7 +1078,11 @@ function Booking({ type, back, done, initialSection, switchType }) {
             <div className="hint">
               {map ? <Armchair /> : <Move3D />}
               {wide
-                ? "Drag to orbit · Scroll to zoom"
+                ? isArena(type)
+                  ? standHover >= 0
+                    ? stands[standHover] + " stand · Select to enter"
+                    : "Choose a stand · Drag to orbit"
+                  : "Drag to orbit · Scroll to zoom"
                 : hover && !map
                   ? hover.id + " · " + hover.tier + " · " + money(hover.price)
                   : noGL
@@ -1030,184 +1093,223 @@ function Booking({ type, back, done, initialSection, switchType }) {
             </div>
           )}
         </section>
-        <aside ref={summary} tabIndex={-1}>
-          {total > 0 && (
-            <button
-              className="jump"
-              onClick={() => {
-                summary.current.focus({ preventScroll: true });
-                summary.current.scrollIntoView({
-                  block: "end",
-                  behavior: matchMedia("(prefers-reduced-motion: reduce)")
-                    .matches
-                    ? "instant"
-                    : "smooth",
-                });
-              }}
-            >
-              <span>
-                {chosen.length} {chosen.length === 1 ? "seat" : "seats"} ·{" "}
-                {money(total)}
-              </span>
-              <span>Booking details ↓</span>
-            </button>
-          )}
-          <h2>{type < 4 ? "Your trip" : "Your event"}</h2>
-          {model.local && (
-            <small>
-              Mumbai Local · Seat numbers are simulated for the preview.
-            </small>
-          )}
-          <label>
-            {type < 4 ? "Route" : "Event"}
-            <select
-              value={slot.trip}
-              onChange={(e) => change({ trip: +e.target.value })}
-            >
-              {routesFor(slot).map((v, i) => (
-                <option key={v} value={i}>
-                  {v}
-                </option>
-              ))}
-            </select>
-          </label>
+        <div className="journeyBar">
+          <button
+            className="journeyLink"
+            onClick={() => showStep("details")}
+            aria-label="Booking details"
+          >
+            <b>{routesFor(slot)[slot.trip]}</b>
+            <span>
+              {dateLabel(slot.date)} · {slot.time} IST{" "}
+              <ArrowUpRight size={14} />
+            </span>
+          </button>
           {isArena(type) && (
-            <div className="stand">
-              Stand
-              <div className="sections" style={{ "--index": slot.section }}>
-                {stands.map((v, i) => (
-                  <button
-                    key={i}
-                    aria-pressed={slot.section === i}
-                    onClick={() => {
-                      if (i !== slot.section) change({ section: i });
-                    }}
-                  >
-                    {v}
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-          <div className="dates">
-            <label>
-              Date
-              <input
-                type="date"
-                value={slot.date}
-                min={day()}
-                max={day(90)}
-                onChange={(e) => change({ date: e.target.value })}
-              />
-            </label>
-            <label>
-              Time (IST)
-              <select
-                value={slot.time}
-                onChange={(e) => change({ time: e.target.value })}
-              >
-                {timesFor(slot).map((v) => (
-                  <option key={v}>{v}</option>
-                ))}
-              </select>
-            </label>
-          </div>
-          <div className="legend">
-            <i style={{ background: map ? "#3363a0" : availableColor }} />
-            Available
-            <i />
-            Selected
-            <i />
-            Taken
-          </div>
-          <div className="row">
-            <b>Seats ({selected.length}/6)</b>
-            <button
-              disabled={!selected.length}
-              onClick={() => {
-                select([]);
-                reset();
-              }}
-            >
-              Clear
-            </button>
-          </div>
-          {!chosen.length && (
-            <div className="quick">
-              <select
-                value={quantity}
-                onChange={(e) => count(+e.target.value)}
-                aria-label="Adjacent seat count"
-              >
-                {Array.from(
-                  { length: Math.min(6, model.cols - model.split) },
-                  (_, i) => (
-                    <option key={i} value={i + 1}>
-                      {i + 1} {i ? "seats" : "seat"}
-                    </option>
-                  ),
-                )}
-              </select>
-              <button onClick={suggest}>
-                <Armchair size={16} />
-                Quick pick
-              </button>
-            </div>
-          )}
-          <div className="list" aria-live="polite">
-            {chosen.length ? (
-              chosen.map((s) => (
+            <div className="standSwitch" aria-label="Stand">
+              {stands.map((name, i) => (
                 <button
-                  key={s.id}
-                  aria-label={"Remove seat " + s.id}
+                  key={name}
+                  aria-pressed={slot.section === i}
                   onClick={() => {
-                    select(selected.filter((x) => s.id !== x));
-                    reset();
+                    chooseStand(i);
                   }}
                 >
-                  {s.id} <X size={14} />
+                  {name}
                 </button>
-              ))
-            ) : (
-              <small>Choose a seat in 3D or on the map.</small>
-            )}
-          </div>
-          {error && <p role="alert">{error}</p>}
-          <div className="row">
-            <span>{total ? "Total" : "From"}</span>
-            <h2>
-              {money(total || Math.min(...model.seats.map((s) => s.price)))}
-            </h2>
-          </div>
+              ))}
+            </div>
+          )}
+          {!chosen.length && (
+            <button className="fastPick" onClick={suggest}>
+              <Armchair size={17} /> Quick pick
+            </button>
+          )}
           <button
-            className="primary"
-            disabled={
-              !total ||
-              !slot.date ||
+            className="bookingAction"
+            onClick={() => showStep("details")}
+            title="Trip, time and seats"
+          >
+            {total
+              ? chosen.length +
+                (chosen.length === 1 ? " seat · " : " seats · ") +
+                money(total)
+              : "From " + money(Math.min(...model.seats.map((s) => s.price)))}
+            <ArrowRight size={17} />
+          </button>
+        </div>
+        {error && page === "scene" && (
+          <p role="alert" className="sceneError">
+            {error}
+          </p>
+        )}
+      </div>
+      {page === "details" && (
+        <Page title={type < 4 ? "Your trip" : "Your event"} close={resume}>
+          <aside>
+            <div className="row">
+              <b>{venueLabel(slot)}</b>
+              <button onClick={resume}>
+                View seats <ArrowRight size={15} />
+              </button>
+            </div>
+            {model.local && (
+              <small>
+                Mumbai Local · Seat numbers are simulated for the preview.
+              </small>
+            )}
+            <label>
+              {type < 4 ? "Route" : "Event"}
+              <select
+                value={slot.trip}
+                onChange={(e) => change({ trip: +e.target.value })}
+              >
+                {routesFor(slot).map((v, i) => (
+                  <option key={v} value={i}>
+                    {v}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {isArena(type) && (
+              <div className="stand">
+                Stand
+                <div className="sections" style={{ "--index": slot.section }}>
+                  {stands.map((v, i) => (
+                    <button
+                      key={i}
+                      aria-pressed={slot.section === i}
+                      onClick={() => {
+                        chooseStand(i);
+                      }}
+                    >
+                      {v}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+            <div className="dates">
+              <label>
+                Date
+                <input
+                  type="date"
+                  value={slot.date}
+                  min={day()}
+                  max={day(90)}
+                  onChange={(e) => change({ date: e.target.value })}
+                />
+              </label>
+              <label>
+                Time (IST)
+                <select
+                  value={slot.time}
+                  onChange={(e) => change({ time: e.target.value })}
+                >
+                  {timesFor(slot).map((v) => (
+                    <option key={v}>{v}</option>
+                  ))}
+                </select>
+              </label>
+            </div>
+            <div className="legend">
+              <i style={{ background: map ? "#3363a0" : availableColor }} />
+              Available
+              <i />
+              Selected
+              <i />
+              Taken
+            </div>
+            <div className="row">
+              <b>Seats ({selected.length}/6)</b>
+              <button
+                disabled={!selected.length}
+                onClick={() => {
+                  select([]);
+                  reset();
+                }}
+              >
+                Clear
+              </button>
+            </div>
+            {!chosen.length && (
+              <div className="quick">
+                <select
+                  value={quantity}
+                  onChange={(e) => count(+e.target.value)}
+                  aria-label="Adjacent seat count"
+                >
+                  {Array.from(
+                    { length: Math.min(6, model.cols - model.split) },
+                    (_, i) => (
+                      <option key={i} value={i + 1}>
+                        {i + 1} {i ? "seats" : "seat"}
+                      </option>
+                    ),
+                  )}
+                </select>
+                <button
+                  onClick={() => {
+                    if (suggest()) resume();
+                  }}
+                >
+                  <Armchair size={16} />
+                  Quick pick
+                </button>
+              </div>
+            )}
+            <div className="list" aria-live="polite">
+              {chosen.length ? (
+                chosen.map((s) => (
+                  <button
+                    key={s.id}
+                    aria-label={"Remove seat " + s.id}
+                    onClick={() => {
+                      select(selected.filter((x) => s.id !== x));
+                      reset();
+                    }}
+                  >
+                    {s.id} <X size={14} />
+                  </button>
+                ))
+              ) : (
+                <small>Choose a seat in 3D or on the map.</small>
+              )}
+            </div>
+            {error && <p role="alert">{error}</p>}
+            <div className="row">
+              <span>{total ? "Total" : "From"}</span>
+              <h2>
+                {money(total || Math.min(...model.seats.map((s) => s.price)))}
+              </h2>
+            </div>
+            <button
+              className="primary"
+              disabled={
+                !total ||
+                !slot.date ||
+                Date.parse(slot.date + "T" + slot.time + ":00+05:30") <=
+                  Date.now()
+              }
+              onClick={() => {
+                setSnacks([0, 0]);
+                showStep("review");
+              }}
+            >
+              Review booking <ArrowRight />
+            </button>
+            <small>
+              {!slot.date ||
               Date.parse(slot.date + "T" + slot.time + ":00+05:30") <=
                 Date.now()
-            }
-            onClick={() => {
-              setSnacks([0, 0]);
-              checkout(true);
-            }}
-          >
-            Review booking <ArrowRight />
-          </button>
-          <small>
-            {!slot.date ||
-            Date.parse(slot.date + "T" + slot.time + ":00+05:30") <= Date.now()
-              ? "Choose a future date and time."
-              : "Demo inventory · No payment required"}
-          </small>
-        </aside>
-      </div>
+                ? "Choose a future date and time."
+                : "Demo inventory · No payment required"}
+            </small>
+          </aside>
+        </Page>
+      )}
       {review && (
-        <Modal
-          title="Review booking"
-          busy={sending}
-          close={() => checkout(false)}
-        >
+        <Page title="Review booking" busy={sending} close={resume}>
           <form onSubmit={submit}>
             <h3>{routesFor(slot)[slot.trip]}</h3>
             {venueLabel(slot)}
@@ -1273,7 +1375,7 @@ function Booking({ type, back, done, initialSection, switchType }) {
               )}
             </button>
           </form>
-        </Modal>
+        </Page>
       )}
     </main>
   );
