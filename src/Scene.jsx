@@ -170,8 +170,7 @@ function World(props) {
       ? exterior(t, props.files[0], scene, props.files[2], schedule, model)
       : null;
     const lowMemory = navigator.deviceMemory <= 4;
-    const lighting =
-      t !== 6 && !lowMemory ? contactLighting(renderer, camera) : null;
+    const lighting = !lowMemory ? contactLighting(renderer, camera) : null;
     function renderView() {
       if (!lowMemory) fleet?.reflect?.(renderer);
       if (lighting && canvas.width * canvas.height <= 3200000)
@@ -374,7 +373,7 @@ function World(props) {
         t === 3 ? -0.46 : t === 4 ? 2.48 : rail ? -0.63 : 1.72;
       scene.backgroundIntensity = t === 3 ? 0.48 : t === 4 ? 0.12 : 1.07;
     }
-    const freeSky = t === 0 ? flightSky(scene, sky) : null;
+    const freeSky = t === 0 ? flightSky(scene, sky, schedule) : null;
 
     function shell(phase) {
       displayExterior(false);
@@ -600,6 +599,36 @@ function World(props) {
         1250,
       );
     }
+    let elapsed = 0,
+      lastFrame = 0,
+      ambientTimer;
+    function updateEnvironment(now) {
+      const beams = world.bowl.userData.beamTime;
+      const visible = (wide || opening || active) && !document.hidden;
+      if (
+        !visible ||
+        lowMemory ||
+        reduced.matches ||
+        !(fleet?.update || beams || freeSky)
+      ) {
+        lastFrame = 0;
+        return;
+      }
+      elapsed += lastFrame ? Math.min(0.1, (now - lastFrame) / 1000) : 0;
+      lastFrame = now;
+      fleet?.update?.(elapsed);
+      freeSky?.update(elapsed);
+      if (beams) beams.value = elapsed;
+      // Orbit controls and flights own the normal frame loop. Only wake a
+      // stationary, visible preview for ambient movement.
+      if (!fly && !ambientTimer)
+        ambientTimer = setTimeout(() => {
+          ambientTimer = 0;
+          schedule();
+        }, 33);
+    }
+    document.addEventListener("visibilitychange", schedule);
+    reduced.addEventListener("change", schedule);
     function draw(now) {
       frame = 0;
       if (fly) {
@@ -649,6 +678,7 @@ function World(props) {
           }
         } else schedule();
       } else if (controls.enabled && controls.update()) schedule();
+      updateEnvironment(now);
       renderView();
     }
     function finishOpening() {
@@ -974,6 +1004,9 @@ function World(props) {
     };
     return () => {
       disposed = true;
+      clearTimeout(ambientTimer);
+      document.removeEventListener("visibilitychange", schedule);
+      reduced.removeEventListener("change", schedule);
       canvas.parentElement?.querySelector(".wipe")?.remove();
       clearTimeout(timer);
       cancelAnimationFrame(frame);
@@ -985,7 +1018,7 @@ function World(props) {
       world.dispose();
       fleet?.dispose();
       sun.shadow.dispose();
-      freeSky?.();
+      freeSky?.dispose();
       sky.dispose();
       env?.dispose();
       lighting?.dispose();
