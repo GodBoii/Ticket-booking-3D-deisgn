@@ -11,7 +11,11 @@ export function venue(v, t, model) {
     concert = t === 6,
     football = t === 4;
   const pitch = model.seats[model.cols].z - model.seats[0].z;
-  const floorSurface = surface(cinema ? "carpet" : "stone");
+  const floorSurface = cinema
+    ? v.scan("velour_velvet")
+    : concert
+      ? surface("stone")
+      : v.scan("concrete_floor_02");
   const width = cinema ? 12.6 : 14;
   for (let r = 0; r < model.rows; r++) {
     const { z, y } = model.seats[r * model.cols];
@@ -333,7 +337,7 @@ export function venue(v, t, model) {
       h = football ? 68 : 15;
     const floor = canvas(2048, 1200, (ctx, W, H) => {
       ctx.scale(W / w, H / h);
-      ctx.fillStyle = football ? "#388036" : "#daa268";
+      ctx.fillStyle = football ? "#558839" : "#dcb481";
       ctx.fillRect(0, 0, w, h);
       for (let i = 0; i < (football ? 14 : 92); i++) {
         ctx.fillStyle = i % 2 ? "#ffffff19" : "#1500000a";
@@ -344,11 +348,14 @@ export function venue(v, t, model) {
           h,
         );
       }
-      for (let i = 0; i < 125000; i++) {
-        ctx.fillStyle = Math.random() > 0.5 ? "#ffffff18" : "#00000014";
+      let seed = 813;
+      const random = () =>
+        (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
+      for (let i = 0; i < 28000; i++) {
+        ctx.fillStyle = random() > 0.5 ? "#ffffff18" : "#00000014";
         ctx.fillRect(
-          Math.random() * w,
-          Math.random() * h,
+          random() * w,
+          random() * h,
           football ? 0.17 : 0.16,
           football ? 0.13 : 0.009,
         );
@@ -378,6 +385,28 @@ export function venue(v, t, model) {
         ctx.stroke();
       }
       ring(w / 2, h / 2, football ? 9.15 : 1.8);
+      if (!football) {
+        ctx.save();
+        ctx.translate(w / 2, h / 2);
+        ctx.beginPath();
+        ctx.arc(0, 0, 1.74, 0, Math.PI * 2);
+        ctx.fillStyle = "#152a50";
+        ctx.fill();
+        ctx.fillStyle = "#f5dfae";
+        ctx.beginPath();
+        ctx.moveTo(-1.41, -0.79);
+        ctx.lineTo(1.23, -0.79);
+        ctx.lineTo(0.86, -0.27);
+        ctx.lineTo(-0.16, -0.27);
+        ctx.lineTo(-0.02, 0.02);
+        ctx.lineTo(0.68, 0.02);
+        ctx.lineTo(0.34, 0.47);
+        ctx.lineTo(0.03, 0.47);
+        ctx.lineTo(-0.36, 1.19);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
       for (let k of [-1, 1]) {
         const x = k === 1 ? 0 : w;
         if (football) {
@@ -393,11 +422,27 @@ export function venue(v, t, model) {
           ctx.fillRect(x, 5.05, k * 5.8, 4.9);
           ctx.strokeRect(x, 5.05, k * 5.8, 4.9);
           ring(x + k * 5.8, 7.5, 1.8);
-          ring(x + k * 1.5, 7.5, 6.75);
+          const corner = 6.6,
+            r = 6.75,
+            angle = Math.asin(corner / r);
+          const hoop = x + k * 1.575,
+            heading = k > 0 ? 0 : Math.PI;
+          ctx.beginPath();
+          ctx.moveTo(x, 7.5 - k * corner);
+          ctx.arc(hoop, 7.5, r, heading - angle, heading + angle);
+          ctx.lineTo(x, 7.5 + k * corner);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.arc(hoop, 7.5, 1.3, heading - Math.PI / 2, heading + Math.PI / 2);
+          ctx.stroke();
+          for (const sign of [-1, 1])
+            for (const pos of [1.75, 2.65, 3.55, 4.45])
+              ctx.fillRect(x + k * pos, 7.5 + sign * 2.45, 0.057, sign * 0.2);
         }
       }
     });
-    const finish = surface(football ? "carpet" : "vinyl");
+    const finish = v.scan(football ? "grass_ground" : "teak_veneer");
+    if (!football) finish.roughness = 0.29;
     finish.map = floor.map;
     floor.dispose();
     box(0, -0.87, -distance, w, 0.08, h, "white", 0, 0, 0, finish);
@@ -465,6 +510,19 @@ export function venue(v, t, model) {
       }
     }
   }
+  const colours = football
+    ? ["#9b1d2a", "#ba2430", "#8f1724", "#ab1824", "#c72b38"]
+    : ["#225892", "#1a477e", "#1f5794", "#154375", "#275698"];
+  const passage =
+    !concert &&
+    canvas(256, 64, (c) => {
+      c.fillStyle = "#086345";
+      c.fillRect(0, 0, 256, 64);
+      c.fillStyle = "#ecfff5";
+      c.font = "bold 38px Arial";
+      c.textAlign = "center";
+      c.fillText("EXIT   ↑", 128, 46);
+    });
   for (let side = 0; side < 4; side++) {
     const near = side === [1, 3, 0, 2][model.section];
     if (near) v.rear();
@@ -502,9 +560,56 @@ export function venue(v, t, model) {
       };
       const n = Math.floor((span + row * 0.75) / 0.65);
       for (let j = -n; j <= n; j++) {
+        const aisle = Math.round(j / 16) * 16;
+        if (
+          !concert &&
+          Math.abs(j - aisle) <= 2 &&
+          Math.abs(aisle * 0.65) < span - 1 &&
+          row >= 5 &&
+          row <= 9
+        ) {
+          if (j === aisle) {
+            const p = j * 0.65;
+            if (row === 5) {
+              block(p, 1.25, 3.24, 2.55, 0.18, undefined, "#070d17", 0.29);
+              block(p, 2.55, 3.36, 0.26, 0.84, floorSurface, "#777c85");
+              block(p, 2.53, 0.94, 0.224, 0.06, passage, "white", -0.17);
+              for (const k of [-1, 1]) {
+                block(
+                  p + k * 1.53,
+                  1.23,
+                  0.195,
+                  2.48,
+                  0.8,
+                  floorSurface,
+                  "#686d74",
+                );
+                block(
+                  p + k * 1.28,
+                  0.92,
+                  0.06,
+                  1.84,
+                  0.065,
+                  v.metal,
+                  "#b2bfca",
+                  -0.18,
+                );
+              }
+            }
+            for (const k of [-1, 1]) {
+              block(p + k * 1.52, 0.44, 0.052, 0.91, 0.05, v.metal, "#b4bcca");
+              block(p + k * 1.52, 0.91, 0.06, 0.063, 0.79, v.metal, "#c5c7c8");
+            }
+          }
+          continue;
+        }
         if (j % 16 === 0) {
           block(j * 0.65, 0.013, 0.62, 0.03, 0.72, floorSurface, "#aaabae");
           block(j * 0.65, 0.032, 0.62, 0.012, 0.054, glow, "#f3cf89");
+          if (!concert && row % 3 !== 0) {
+            block(j * 0.65, 0.495, 0.038, 0.98, 0.043, v.metal, "#c6c9c9");
+            block(j * 0.65, 0.97, 0.04, 0.04, 0.74, v.metal, "#c6c9c9");
+          }
           continue;
         }
         if (!concert)
@@ -524,13 +629,12 @@ export function venue(v, t, model) {
           0.63,
           concert ? 0.4 : 0.143,
           undefined,
-          football
-            ? row % 2
-              ? "#9c142b"
-              : "#ae1c2d"
-            : concert
-              ? "#33264c"
-              : "#174d88",
+          concert
+            ? "#33264c"
+            : colours[
+                Math.abs((j * 127 + row * 53 + j * row * 17) % 31) %
+                  colours.length
+              ],
           concert ? 0 : 0.244,
         );
       }
@@ -538,7 +642,7 @@ export function venue(v, t, model) {
         const cells = Math.min(n - j, 16),
           mid = (j + cells / 2) * 0.65;
         block(mid, -0.21, cells * 0.65, 0.49, 0.78, undefined, dark);
-        if (row === 0 || row === 10)
+        if (row === 0 || (row === 10 && (concert || football)))
           block(mid, 0.28, cells * 0.65, 0.93, 0.86, sign, "white");
       }
     }
