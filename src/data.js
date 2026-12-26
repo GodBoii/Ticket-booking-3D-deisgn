@@ -199,8 +199,10 @@ export function layout(t, trip = 0, section = 0) {
               : [0.513, 0.62, 0.76, 0.67, 0.72, 0.72, 0.74, 0.96][t],
           dz = publicBus
             ? 0.934
-            : [0.87, 1.22, 2.06, 1.12, 1, 1, 1.06, 1.42][t];
-        const x = (c - (cols - 1) / 2) * dx + gap;
+            : [0.87, 1.22, 1.98, 1.12, 1, 1, 1.06, 1.42][t];
+        const x = bed
+          ? [-0.908, 0.286, 0.893][c]
+          : (c - (cols - 1) / 2) * dx + gap;
         const y = sports ? r * (t === 7 ? 0.29 : 0.42) : deck * 1.15;
         const z = local
           ? [-6.23, -3.5, 0, 3.5, 6.23][Math.floor(r / 2)] +
