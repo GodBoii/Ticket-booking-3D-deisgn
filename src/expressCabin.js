@@ -7,7 +7,7 @@ const trim = "#83909b",
   ink = "#23303b",
   navy = "#1a3759";
 
-function upholstery(canvas) {
+function upholstery({ canvas, scan }) {
   const { map } = canvas(512, 512, (c) => {
     c.fillStyle = "#e1e7ed";
     c.fillRect(0, 0, 512, 512);
@@ -29,7 +29,7 @@ function upholstery(canvas) {
         c.stroke();
       }
   });
-  const textile = surface("fabric");
+  const textile = scan("velour_velvet");
   textile.map = map;
   return textile;
 }
@@ -37,7 +37,7 @@ function upholstery(canvas) {
 export function expressCabin(v, model, train) {
   const { part, box, curve, cyl, metal, glow, top, base, canvas } = v;
   const half = 7.32;
-  v.weave = upholstery(canvas);
+  v.weave = upholstery(v);
   const display = canvas(1024, 200, (c) => {
     c.fillStyle = "#111f28";
     c.fillRect(0, 0, 1024, 200);
@@ -312,6 +312,35 @@ export function expressSeat(
     0,
     instructions,
   );
+  for (const k of [-1, 1]) {
+    cyl(
+      x + k * 0.219,
+      0.694,
+      z + 0.374,
+      0.027,
+      0.024,
+      0.027,
+      trim,
+      1.57,
+      0,
+      0,
+      metal,
+    );
+    box(
+      x + k * 0.215,
+      0.532,
+      z + 0.349,
+      0.014,
+      0.121,
+      0.016,
+      trim,
+      0.155,
+      0,
+      0,
+      metal,
+    );
+    box(x + k * 0.215, 0.805, z + 0.404, 0.008, 0.093, 0.006, "#7a8280", 0.153);
+  }
   curve(x, 1.088, z + 0.441, 0.099, 0.046, 0.034, ink, 0.14);
   for (const k of [-1, 1])
     cyl(
