@@ -1,3 +1,4 @@
+import { surface, vehicleFinish } from "./finishes";
 import { trips } from "./data";
 import * as T from "three";
 
@@ -49,6 +50,20 @@ function windowPanel() {
 export function airCabin(v, model, aircraft) {
   const { box, curve, cyl, part, metal, glow, top, base, canvas } = v;
   const len = (model.rows * pitch) / 2;
+  v.fabric = surface("fabric");
+  v.safety = canvas(512, 172, (c) => {
+    c.fillStyle = "#fff2d8";
+    c.fillRect(0, 0, 512, 172);
+    c.fillStyle = "#bf3820";
+    c.fillRect(0, 0, 512, 64);
+    c.fillStyle = "#fff";
+    c.font = "bold 41px Arial";
+    c.fillText("SAFETY   A320neo", 24, 49);
+    c.fillStyle = "#182a44";
+    c.font = "bold 27px Arial";
+    c.fillText("VISTA AIR", 23, 108);
+  });
+  const carpet = surface("carpet");
   v.flightScreen = canvas(768, 432, (c, w, h) => {
     const gradient = c.createLinearGradient(0, 0, w, h);
     gradient.addColorStop(0, "#0a182d");
@@ -101,11 +116,11 @@ export function airCabin(v, model, aircraft) {
   box(0, -0.09, 0, 3.72, 0.18, len * 2 + 0.16, "#263044");
   curve(0, -0.29, 0, 3.82, 0.35, len * 2 + 0.2, "#dae0e7");
   curve(0, -0.51, 0, 3.52, 0.21, len * 2 + 0.16, "#163769");
-  box(0, 0.003, 0, 0.48, 0.008, len * 2, "#36455e");
+  box(0, 0.003, 0, 0.48, 0.008, len * 2, "#36455e", 0, 0, 0, carpet);
   // Wings are authored in the same metre space as the passenger deck.
   aircraft?.traverse((o) => {
     if (!o.isMesh) return;
-    const material = o.material.clone();
+    const material = vehicleFinish(o.material.clone());
     if (!material.name.startsWith("wing_")) {
       // Only cut away the occupied section in the seat picker.
       v.bowl();
@@ -160,6 +175,15 @@ export function airCabin(v, model, aircraft) {
     for (let r = 0; r < model.rows; r++) {
       const z = (r - (model.rows - 1) / 2) * pitch;
       const rot = side < 0 ? Math.PI : 0;
+      const tag = canvas(448, 96, (c) => {
+        c.fillStyle = "#29364b";
+        c.fillRect(0, 0, 448, 96);
+        c.font = "bold 64px Arial";
+        c.fillStyle = "#f8f9fb";
+        c.textAlign = "center";
+        c.fillText(r + 1 + "   " + (side < 0 ? "A B C" : "D E F"), 224, 71);
+      });
+      box(side * 0.697, 1.704, z, 0.103, 0.016, 0.27, "white", 0, 0, 0, tag);
       part(panel, x, 1.17, z, 1, 1, 1, ivory, 0, rot);
       part(rim, x, 1.17, z, 1, 1, 1, "#e6e8ea", 0, rot);
       curve(x - side * 0.003, 1.17, z - pitch / 2, 0.009, 1.08, 0.006, trim);
@@ -300,12 +324,55 @@ export function airCabin(v, model, aircraft) {
   base();
 }
 
-export function airSeat({ curve, box, flightScreen, metal, satin }, s) {
+export function airSeat(
+  { curve, box, flightScreen, metal, fabric, safety },
+  s,
+) {
   const { x, z, premium } = s;
   const cloth = premium ? "#61395c" : "#1c426d";
   const pad = (a, y, d, w, h, l, rx = 0, ry = 0) =>
-    curve(x + a, y, z + d, w, h, l, cloth, rx, ry, 0, satin, s);
+    curve(x + a, y, z + d, w, h, l, cloth, rx, ry, 0, fabric, s);
   for (const side of [-1, 1]) {
+    // Webbing, buckle and seat rails.
+    box(
+      x + side * 0.128,
+      0.502,
+      z - 0.045,
+      0.173,
+      0.009,
+      0.04,
+      ink,
+      0,
+      -side * 0.38,
+      0,
+      fabric,
+    );
+    curve(
+      x + side * 0.046,
+      0.509,
+      z - 0.078,
+      0.052,
+      0.018,
+      0.054,
+      "#d7dadf",
+      0,
+      -side * 0.38,
+      0,
+      metal,
+    );
+    box(
+      x + side * 0.181,
+      0.821,
+      z + 0.312,
+      0.012,
+      0.289,
+      0.023,
+      steel,
+      0.122,
+      0,
+      0,
+      metal,
+    );
     const a = x + side * 0.163;
     box(a, 0.201, z + 0.042, 0.029, 0.393, 0.068, steel, 0.19, 0, 0, metal);
     box(a, 0.04, z, 0.04, 0.063, 0.43, steel, 0, 0, 0, metal);
@@ -351,6 +418,21 @@ export function airSeat({ curve, box, flightScreen, metal, satin }, s) {
   curve(x, 0.767, z + 0.311, 0.365, 0.207, 0.035, "#dfe3e6", 0.122);
   curve(x, 0.87, z + 0.34, 0.071, 0.032, 0.019, steel, 0.122);
   curve(x, 0.568, z + 0.276, 0.375, 0.133, 0.052, ink, 0.122);
-  box(x - 0.04, 0.629, z + 0.286, 0.21, 0.045, 0.015, "#dbd3be", 0.12);
-  box(x - 0.04, 0.635, z + 0.296, 0.18, 0.015, 0.005, "#b63b24", 0.12);
+  box(
+    x - 0.037,
+    0.632,
+    z + 0.301,
+    0.223,
+    0.073,
+    0.006,
+    "white",
+    0.121,
+    0,
+    0,
+    safety,
+  );
+  for (let j = 0; j < 6; j++)
+    box(x, 0.514 + j * 0.018, z + 0.302, 0.34, 0.004, 0.006, "#374254", 0.12);
+  curve(x, 0.761, z + 0.333, 0.316, 0.158, 0.01, "#c8d1d9", 0.122);
+  box(x, 0.934, z + 0.345, 0.044, 0.005, 0.005, "#78c3d9");
 }
