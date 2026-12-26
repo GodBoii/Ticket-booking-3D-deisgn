@@ -1,5 +1,6 @@
-import { expressStation } from "./expressStation";
-import { applySigns, palms, station } from "./india";
+import { vehicleFinish } from "./finishes";
+import { railStation } from "./expressStation";
+import { applySigns, palms } from "./india";
 import { serviceFor } from "./data";
 import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
@@ -20,6 +21,16 @@ function load(name) {
             o.material.metalness = 0.54;
             o.material.envMapIntensity = 0.42;
           }
+          if (
+            [
+              "jet",
+              "suburban",
+              "suburban-car",
+              "vande",
+              "vande-coach",
+            ].includes(name)
+          )
+            vehicleFinish(o.material);
           o.material.side = T.DoubleSide;
         });
         return scene;
@@ -79,20 +90,19 @@ export function exterior(t, source, scene, carModel, schedule, model) {
     img.src = "/surfaces.png";
     return tile;
   };
-  if (model.service?.model === "vande")
-    return expressStation(scene, source, carModel, model, groundTexture, maps);
+  if (t === 1)
+    return railStation(scene, source, carModel, model, groundTexture, maps);
   const vehicle = source.clone(true);
   group.add(vehicle);
   if (model.service) applySigns(group, model, maps);
   if (t === 0) vehicle.rotation.z = 0.075;
-  if (t === 1 || t === 2) {
-    const rail = t === 1;
-    const y = rail ? -1.59 : -1.216;
-    const bed = rail ? 4.7 : 14;
+  if (t === 2) {
+    const y = -1.216;
+    const bed = 14;
     const ground = new T.PlaneGeometry(bed, 265);
     const material = new T.MeshStandardMaterial({
-      map: groundTexture(rail ? 2 : 0, rail ? 2 : 3, rail ? 103 : 48),
-      color: rail ? "#9e9e9e" : "#bab9bf",
+      map: groundTexture(0, 3, 48),
+      color: "#bab9bf",
       roughness: 0.94,
     });
     const groundPlane = new T.Mesh(ground, material);
@@ -110,10 +120,7 @@ export function exterior(t, source, scene, carModel, schedule, model) {
     const shade = new T.CanvasTexture(gradient);
     maps.push(shade);
     const shadow = new T.Mesh(
-      new T.PlaneGeometry(
-        rail ? 5 : 4.2,
-        rail ? 26 : model.publicBus ? 13.5 : 16,
-      ),
+      new T.PlaneGeometry(4.2, model.publicBus ? 13.5 : 16),
       new T.MeshBasicMaterial({
         map: shade,
         transparent: true,
@@ -121,7 +128,7 @@ export function exterior(t, source, scene, carModel, schedule, model) {
       }),
     );
     shadow.rotation.x = -Math.PI / 2;
-    shadow.position.y = y + (rail ? 0.215 : 0.02);
+    shadow.position.y = y + 0.02;
     group.add(shadow);
     function repeat(size, color, locations, metalness = 0) {
       const g = new T.BoxGeometry(...size),
@@ -144,87 +151,29 @@ export function exterior(t, source, scene, carModel, schedule, model) {
     grass.position.y = y - 0.082;
     grass.receiveShadow = true;
     group.add(grass);
-    if (model.local) {
-      station(repeat, group, model, maps);
-      repeat(
-        [0.127, 0.071, 156],
-        "#a4a7a9",
-        [
-          [4.33, 0.17, 0],
-          [6.63, 0.17, 0],
-        ],
-        0.6,
-      );
-      repeat(
-        [3.55, 0.127, 0.26],
-        "#504541",
-        Array.from({ length: 200 }, (_, i) => [5.48, 0.067, i * 0.67 - 67]),
-      );
-    } else palms(group, y);
-    if (rail) {
-      const poles = Array.from({ length: 14 }, (_, j) => [
-        -3.5,
-        3.1,
-        22 * j - 118,
-      ]);
-      repeat([0.16, 6.42, 0.16], "#616769", poles);
-      repeat(
-        [4.45, 0.099, 0.1],
-        "#494749",
-        poles.map(([x, y, z]) => [-1.34, 5.863, z]),
-      );
-      repeat([0.029, 0.029, 262], "#393939", [
-        [0, 5.655, 0],
-        [0, 6.23, 0],
-      ]);
-      repeat(
-        [0.026, 0.57, 0.026],
-        "#333333",
-        Array.from({ length: 54 }, (_, j) => [0, 5.94, 5 * j - 130]),
-      );
-      repeat(
-        [3.55, 0.13, 0.26],
-        "#3c2e25",
-        Array.from({ length: 155 }, (_, i) => [0, 0.067, i * 0.67 - 51]),
-      );
-      repeat(
-        [0.128, 0.075, 120],
-        "#dce3f2",
-        [
-          [-1.15, 0.17, 0],
-          [1.15, 0.17, 0],
-        ],
-        0.74,
-      );
-      for (let i = 1; i < 4; i++) {
-        const car = carModel.clone();
-        car.position.z = 21 * i;
-        group.add(car);
-      }
-    } else {
-      repeat(
-        [0.14, 0.012, 3.4],
-        "#ffffff",
-        Array.from({ length: 42 }, (_, i) => [-2.22, 0, i * 6 - 120]),
-      );
-      repeat([0.15, 0.02, 240], "#ffc057", [
-        [2.44, 0, 0],
-        [2.68, 0, 0],
-      ]);
-      repeat([0.18, 0.55, 240], "#a8abb4", [
-        [7, 0.38, 0],
-        [-7, 0.38, 0],
-      ]);
-      repeat(
-        [0.13, 0.88, 0.13],
-        "#737c88",
-        Array.from({ length: 110 }, (_, i) => [
-          i % 2 ? -7 : 7,
-          0.44,
-          Math.floor(i / 2) * 4 - 100,
-        ]),
-      );
-    }
+    palms(group, y);
+    repeat(
+      [0.14, 0.012, 3.4],
+      "#ffffff",
+      Array.from({ length: 42 }, (_, i) => [-2.22, 0, i * 6 - 120]),
+    );
+    repeat([0.15, 0.02, 240], "#ffc057", [
+      [2.44, 0, 0],
+      [2.68, 0, 0],
+    ]);
+    repeat([0.18, 0.55, 240], "#a8abb4", [
+      [7, 0.38, 0],
+      [-7, 0.38, 0],
+    ]);
+    repeat(
+      [0.13, 0.88, 0.13],
+      "#737c88",
+      Array.from({ length: 110 }, (_, i) => [
+        i % 2 ? -7 : 7,
+        0.44,
+        Math.floor(i / 2) * 4 - 100,
+      ]),
+    );
   } else if (t === 3) {
     const g = new T.PlaneGeometry(130, 130, 250, 250);
     const pos = g.attributes.position;
