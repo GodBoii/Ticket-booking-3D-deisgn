@@ -1,7 +1,7 @@
-import { sleeperTerminal } from "./sleeperTerminal";
+import { busTerminal } from "./sleeperTerminal";
 import { vehicleFinish } from "./finishes";
 import { railStation } from "./expressStation";
-import { applySigns, palms } from "./india";
+
 import { serviceFor } from "./data";
 import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
@@ -92,93 +92,14 @@ export function exterior(t, source, scene, carModel, schedule, model) {
     img.src = "/surfaces.png";
     return tile;
   };
-  if (model.bed)
-    return sleeperTerminal(scene, source, model, groundTexture, maps);
+  if (t === 2) return busTerminal(scene, source, model, groundTexture, maps);
   if (t === 1)
     return railStation(scene, source, carModel, model, groundTexture, maps);
   const vehicle = source.clone(true);
   group.add(vehicle);
-  if (model.service) applySigns(group, model, maps);
+
   if (t === 0) vehicle.rotation.z = 0.075;
-  if (t === 2) {
-    const y = -1.216;
-    const bed = 14;
-    const ground = new T.PlaneGeometry(bed, 265);
-    const material = new T.MeshStandardMaterial({
-      map: groundTexture(0, 3, 48),
-      color: "#bab9bf",
-      roughness: 0.94,
-    });
-    const groundPlane = new T.Mesh(ground, material);
-    groundPlane.rotation.x = -Math.PI / 2;
-    groundPlane.position.y = y;
-    groundPlane.receiveShadow = true;
-    group.add(groundPlane);
-    const gradient = document.createElement("canvas");
-    gradient.width = gradient.height = 128;
-    const ctx = gradient.getContext("2d");
-    for (let n = 0; n < 18; n++) {
-      ctx.fillStyle = "rgba(0,0,0,.083)";
-      ctx.fillRect(n, n, 128 - n * 2, 128 - n * 2);
-    }
-    const shade = new T.CanvasTexture(gradient);
-    maps.push(shade);
-    const shadow = new T.Mesh(
-      new T.PlaneGeometry(4.2, model.publicBus ? 13.5 : 16),
-      new T.MeshBasicMaterial({
-        map: shade,
-        transparent: true,
-        depthWrite: false,
-      }),
-    );
-    shadow.rotation.x = -Math.PI / 2;
-    shadow.position.y = y + 0.02;
-    group.add(shadow);
-    function repeat(size, color, locations, metalness = 0) {
-      const g = new T.BoxGeometry(...size),
-        m = new T.MeshStandardMaterial({ color, metalness });
-      const rows = new T.InstancedMesh(g, m, locations.length);
-      locations.forEach(([x, h, z], i) =>
-        rows.setMatrixAt(i, new T.Matrix4().makeTranslation(x, y + h, z)),
-      );
-      rows.receiveShadow = true;
-      group.add(rows);
-    }
-    const grass = new T.Mesh(
-      new T.PlaneGeometry(260, 310),
-      new T.MeshStandardMaterial({
-        map: groundTexture(1, 32, 37),
-        color: "#878356",
-      }),
-    );
-    grass.rotation.x = -Math.PI / 2;
-    grass.position.y = y - 0.082;
-    grass.receiveShadow = true;
-    group.add(grass);
-    palms(group, y);
-    repeat(
-      [0.14, 0.012, 3.4],
-      "#ffffff",
-      Array.from({ length: 42 }, (_, i) => [-2.22, 0, i * 6 - 120]),
-    );
-    repeat([0.15, 0.02, 240], "#ffc057", [
-      [2.44, 0, 0],
-      [2.68, 0, 0],
-    ]);
-    repeat([0.18, 0.55, 240], "#a8abb4", [
-      [7, 0.38, 0],
-      [-7, 0.38, 0],
-    ]);
-    repeat(
-      [0.13, 0.88, 0.13],
-      "#737c88",
-      Array.from({ length: 110 }, (_, i) => [
-        i % 2 ? -7 : 7,
-        0.44,
-        Math.floor(i / 2) * 4 - 100,
-      ]),
-    );
-  } else if (t === 3) {
+  if (t === 3) {
     const g = new T.PlaneGeometry(130, 130, 250, 250);
     const pos = g.attributes.position;
     for (let i = 0; i < pos.count; i++) {
