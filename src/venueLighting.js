@@ -63,8 +63,45 @@ export function theatreLights(v) {
   halo.transparent = true;
   halo.depthWrite = false;
   halo.blending = T.AdditiveBlending;
+  // Approximate the spill profile measured along the wall, preserving the dark baffles.
+  const wash = canvas(256, 512, (c) => {
+    for (let y = 0; y < 512; y++) {
+      const t = Math.abs(y - 256) / 256;
+      const radius = 11 + 111 * t;
+      const gradient = c.createLinearGradient(128 - radius, 0, 128 + radius, 0);
+      const alpha = 0.43 * (1 - t) ** 2;
+      for (const [u, f] of [
+        [0, 0],
+        [0.15, 0.29],
+        [0.5, 1],
+        [0.85, 0.29],
+        [1, 0],
+      ])
+        gradient.addColorStop(u, "rgba(255,174,85," + alpha * f + ")");
+      c.fillStyle = gradient;
+      c.fillRect(0, y, 256, 1);
+    }
+  });
+  wash.transparent = true;
+  wash.depthWrite = false;
+  wash.blending = T.AdditiveBlending;
   const plane = new T.PlaneGeometry();
   for (const k of [-1, 1]) {
+    for (let i = 1; i < 9; i += 2)
+      part(
+        plane,
+        k * 6.18,
+        4.12,
+        i * 1.98 - 10,
+        2.57,
+        6.74,
+        1,
+        "white",
+        0,
+        Math.PI / 2,
+        0,
+        wash,
+      );
     for (let i = 1; i < 9; i += 2)
       part(
         plane,
@@ -81,7 +118,7 @@ export function theatreLights(v) {
         halo,
       );
     for (const z of [-2.6, 3.3]) {
-      const down = new T.SpotLight(0xffbc79, 25, 11, 0.67, 0.85, 2);
+      const down = new T.SpotLight(0xffbc79, 46, 11, 0.67, 0.85, 2);
       down.position.set(k * 4.54, 7.77, z);
       down.target.position.set(k * 3.1, 1, z);
       scene.add(down, down.target);
