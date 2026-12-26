@@ -586,10 +586,29 @@ body:has(.cleanView) .sceneHeader,
   }
 }
 @media (max-width: 1100px) {
+  .scenePage .toolbar:has(.change) {
+    display: grid;
+    grid-template-columns: 36px minmax(0, 1fr) auto;
+    grid-template-rows: 1fr 1fr;
+    row-gap: 0;
+  }
   .scenePage .toolbar:has(.change) h2 {
-    display: none;
+    grid-area: 1/2;
+    align-self: end;
+    font-size: 11px;
+    font-weight: 600;
+    color: #e2e7ee;
+    text-shadow: 0 1px 3px #1118;
+  }
+  .scenePage .toolbar:has(.change) .round {
+    grid-area: 1/1/3/2;
+  }
+  .scenePage .toolbar:has(.change) .change {
+    grid-area: 1/3/3/4;
   }
   .scenePage .toolbar:has(.change) span {
+    grid-area: 2/2;
+    align-self: start;
     display: block;
     order: 0;
     width: auto;
