@@ -216,6 +216,37 @@ export function valid({ type, trip, date, time, section = 0 }) {
     new Date(date + "T12:00Z").toISOString().startsWith(date)
   );
 }
+// The two bays beside the screen are ornamental. Each remaining box seats two.
+export const balconyLevels = [3.34, 5.86];
+export const boxCenter = (bay) => -8.5 + bay * 2.8;
+function balconySeats(price) {
+  const seats = [];
+  for (const [level, height] of balconyLevels.entries()) {
+    for (const side of [-1, 1]) {
+      for (let i = 0; i < 8; i++) {
+        const bay = 2 + Math.floor(i / 2);
+        const z = boxCenter(bay) + (i % 2 ? 0.56 : -0.56);
+        const x = side * 5.55;
+        seats.push({
+          id: `B${level + 1}${side < 0 ? "L" : "R"}${i + 1}`,
+          deck: level + 1,
+          r: side * bay,
+          c: i % 2,
+          x,
+          y: height - 0.3,
+          z,
+          yaw: Math.atan2(x, z + 11),
+          price,
+          premium: true,
+          blocked: false,
+          tier: level ? "Upper balcony" : "Lower balcony",
+          side: side < 0 ? "Left" : "Right",
+        });
+      }
+    }
+  }
+  return seats;
+}
 export function layout(t, trip = 0, section = 0) {
   const local = t === 1 && section === 1,
     publicBus = t === 2 && section > 0;
@@ -350,6 +381,7 @@ export function layout(t, trip = 0, section = 0) {
             (r * 31 + c * 7 + deck * 31 + t + trip + section * 5) % 13 === 3,
         });
       }
+  if (t === 7) seats.push(...balconySeats(seats.find((s) => s.premium).price));
   const distance =
     t === 4
       ? section % 2
