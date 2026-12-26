@@ -1,3 +1,4 @@
+import { contactLighting } from "./contactLighting";
 import { assets, exterior } from "./assets";
 import React, { useLayoutEffect, useRef, useState } from "react";
 import * as T from "three";
@@ -33,9 +34,10 @@ function World(props) {
   state.current = props;
   const { model, type: t, cam, focus, deck, selected, taken } = props;
   useLayoutEffect(() => {
-    const express = model.service?.model === "vande";
+    const rail = t === 1;
     const canvas = ref.current;
     const context = canvas.getContext("webgl2", {
+      powerPreference: "high-performance",
       antialias: true,
       alpha: true,
     });
@@ -49,8 +51,8 @@ function World(props) {
       antialias: true,
       alpha: true,
     });
-    renderer.localClippingEnabled = t === 0 || express;
-    renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
+    renderer.localClippingEnabled = t === 0 || rail;
+
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = T.PCFShadowMap;
     renderer.shadowMap.autoUpdate = false;
@@ -123,9 +125,20 @@ function World(props) {
     const fleet = props.files[0]
       ? exterior(t, props.files[0], scene, props.files[2], schedule, model)
       : null;
+    const lowMemory = navigator.deviceMemory <= 4;
+    const lighting =
+      (rail || t === 0) && !lowMemory
+        ? contactLighting(renderer, camera)
+        : null;
+    function renderView() {
+      if (!lowMemory) fleet?.reflect?.(renderer);
+      if (lighting && canvas.width * canvas.height <= 3200000)
+        lighting.draw(scene, fleet?.group.visible);
+      else renderer.render(scene, camera);
+    }
     function reveal() {
       if (reduced.matches || !canvas.parentElement) return;
-      renderer.render(scene, camera);
+      renderView();
       const sheet = document.createElement("canvas");
       sheet.className = "wipe";
       sheet.width = canvas.width;
@@ -141,7 +154,7 @@ function World(props) {
       fleet.group.visible = value;
       if (fleet.yard) fleet.yard.visible = value;
       sun.position.set(...(value ? [10, 12, -10] : [-6, 11, -5]));
-      sun.intensity = express
+      sun.intensity = rail
         ? value
           ? 1.21
           : 0.82
@@ -157,10 +170,10 @@ function World(props) {
         value && t > 0
           ? new T.FogExp2(
               t === 3 ? 0x9ecbea : model.bed ? 0xffc780 : 0xb1d5ea,
-              express ? 0.016 : 0.0095,
+              rail ? 0.0125 : 0.0095,
             )
           : null;
-      scene.environmentIntensity = express
+      scene.environmentIntensity = rail
         ? value
           ? 0.36
           : 0.44
@@ -180,20 +193,24 @@ function World(props) {
     const range = () =>
       [
         36,
-        model.local ? 19 : 16.7,
+        model.local ? 13.85 : 16.7,
         model.publicBus ? 13 : 15,
         26,
         160,
         74,
         83,
         25,
-      ][t] * Math.max(model.section % 2 ? 1.28 : 1, 1.25 / camera.aspect);
+      ][t] *
+      Math.max(
+        model.section % 2 ? 1.28 : 1,
+        (t === 0 && camera.aspect < 1 ? 1.52 : 1.25) / camera.aspect,
+      );
     function distant() {
-      if (express && camera.aspect < 1.22) {
+      if (rail && camera.aspect < 1.22) {
         const factor = Math.min(1, camera.aspect / 1.22);
         return [
           vector(4.15 + factor * 3.7, 2.32, -24.5),
-          vector(0, 0.8, -10.6),
+          vector(0, 0.8, model.local ? -8.83 : -10.6),
         ];
       }
       const target =
@@ -201,20 +218,16 @@ function World(props) {
           ? vector(
               0,
               t === 3 ? 1.57 : 0.66,
-              express ? -8.07 : t === 1 ? -4.24 : 0,
+              model.local ? -6.53 : rail ? -8.07 : 0,
             )
           : vector(0, 0, t === 7 ? -2 : -model.distance);
       const dir =
         t === 0
           ? vector(0.82, 0.258, -0.7)
-          : express
+          : rail
             ? vector(0.681, 0.156, -1.16)
             : t < 4
-              ? vector(
-                  t === 1 ? 0.76 : 0.84,
-                  t === 3 ? 0.29 : 0.195,
-                  t === 1 ? -1.1 : -0.91,
-                )
+              ? vector(0.84, t === 3 ? 0.29 : 0.195, -0.91)
               : vector(0.018, 1, t === 6 ? 0.65 : 0.24);
       return [
         target.clone().add(dir.normalize().multiplyScalar(range())),
@@ -222,14 +235,14 @@ function World(props) {
       ];
     }
     const sky = new T.TextureLoader().load(
-      express ? "/sky.png" : model.service ? "/landscape.png" : "/views.png",
+      rail ? "/sky.png" : model.service ? "/landscape.png" : "/views.png",
       schedule,
     );
     sky.colorSpace = T.SRGBColorSpace;
     const idx = model.service?.landscape ?? (t < 4 ? t : 0);
     sky.repeat.set(0.496, 0.494);
     sky.offset.set((idx % 2) * 0.5 + 0.002, idx >= 2 ? 0.003 : 0.503);
-    if (express) {
+    if (rail) {
       sky.repeat.set(1, 1);
       sky.offset.set(0, 0);
     }
@@ -238,7 +251,7 @@ function World(props) {
       state.current.setHover(null);
       world.roof.visible = phase;
       if (fleet?.yard) fleet.yard.visible = phase;
-      if (t === 0 || express) world.bowl.visible = !phase;
+      if (t === 0 || rail) world.bowl.visible = !phase;
       world.rear.visible = phase;
       world.upper.visible = state.current.deck === 1 || (phase && t === 2);
       scene.background = (phase && t < 4) || (t === 4 && active) ? sky : null;
@@ -302,7 +315,7 @@ function World(props) {
       const eye =
         t === 0
           ? narrow
-            ? vector(0.3, 16, 3)
+            ? vector(0.3, 17.5, 3)
             : vector(8, 13, 3)
           : t < 4
             ? narrow
@@ -335,9 +348,8 @@ function World(props) {
               [0, 0, 0, 0, 0, 0, 3.6, 3.6][t],
               [0, 0, 0, 0, -model.distance, -model.distance, -22, -11][t],
             );
-      if (model.local && s.r % 2 === 0)
-        aim = vector(s.x, eye.y - 0.115, s.z + 1);
-      if (express && s.side === "Aisle")
+
+      if (rail && !model.local && s.side === "Aisle")
         aim = vector(
           s.x - Math.sign(s.x) * 0.72,
           eye.y + (s.r === 0 ? 0.17 : 0.028),
@@ -349,12 +361,23 @@ function World(props) {
           eye.y - 0.07,
           s.z - 1,
         );
-      if (t < 4 && s.side === "Window")
+      if (t < 4 && !model.local && s.side === "Window")
         aim = vector(
           s.x + Math.sign(s.x) * 1.4,
           eye.y - 0.12,
-          s.z - (t === 0 ? 0.65 : express ? 0.74 : model.bed ? 1.16 : 0.26),
+          s.z - (t === 0 ? 0.65 : rail ? 0.74 : model.bed ? 1.16 : 0.26),
         );
+      if (model.local) {
+        const facing = s.r % 2 === 0 ? 1 : -1;
+        eye.z = s.z + facing * 0.055;
+        aim = vector(
+          s.x +
+            Math.sign(s.x) *
+              (s.side === "Window" ? 1.04 : s.side === "Aisle" ? -0.48 : -0.2),
+          eye.y + 0.051,
+          s.z + facing * (s.side === "Window" ? 0.63 : 1.24),
+        );
+      }
       const v = aim.clone().sub(eye).normalize();
       yaw = Math.atan2(v.x, -v.z);
       pitch = Math.asin(v.y);
@@ -384,16 +407,38 @@ function World(props) {
           }
         } else schedule();
       } else if (controls.enabled && controls.update()) schedule();
-      renderer.render(scene, camera);
+      renderView();
     }
     function resize() {
       const { clientWidth: w, clientHeight: h } = canvas;
       if (!w || !h) return;
-      renderer.setSize(w, h, false);
+      // Keep multisampled render targets bounded on high-DPI displays.
+      const budget = lowMemory ? 2200000 : 5400000;
+      renderer.setDrawingBufferSize(
+        w,
+        h,
+        Math.min(
+          devicePixelRatio,
+          2.5,
+          Math.sqrt(budget / (w * h)),
+          renderer.capabilities.maxTextureSize / Math.max(w, h),
+        ),
+      );
+      canvas.style.width = "100%";
+      canvas.style.height = "100%";
       camera.aspect = w / h;
-      if (express) {
+      if (rail) {
         sky.repeat.x = Math.min(1, camera.aspect / 1.6);
         sky.offset.x = (1 - sky.repeat.x) / 2;
+      }
+      if (t === 0) {
+        // Centre-crop the sky quadrant instead of stretching clouds on portrait screens.
+        const scale = camera.aspect / (1672 / 941);
+        sky.repeat.set(
+          0.496 * Math.min(1, scale),
+          0.494 * Math.min(1, 1 / scale),
+        );
+        sky.offset.set(0.25 - sky.repeat.x / 2, 0.75 - sky.repeat.y / 2);
       }
       camera.updateProjectionMatrix();
       if (!initial && !active && !fly) {
@@ -413,7 +458,7 @@ function World(props) {
           camera.position.copy(pos);
           camera.lookAt(target);
           displayExterior(true);
-          renderer.render(scene, camera);
+          renderView();
           if (!reduced.matches) {
             opening = true;
             state.current.setWide(true);
@@ -445,9 +490,11 @@ function World(props) {
                 ? 0.9
                 : t === 0
                   ? 0.505
-                  : model.local || model.publicBus
-                    ? 0.48
-                    : 0.56,
+                  : model.local
+                    ? 0.446
+                    : model.publicBus
+                      ? 0.48
+                      : 0.56,
               t < 4 ? 1.22 : 1,
               0.64,
             );
@@ -605,6 +652,7 @@ function World(props) {
       sun.shadow.dispose();
       sky.dispose();
       env.dispose();
+      lighting?.dispose();
       renderer.dispose();
       cam.current = null;
     };
