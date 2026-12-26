@@ -139,7 +139,7 @@ function World(props) {
       container.visible = !value;
       fleet.group.visible = value;
       sun.position.set(...(value ? [10, 12, -10] : [-6, 11, -5]));
-      sun.intensity = value ? 1.55 : 1.18;
+      sun.intensity = t === 0 ? (value ? 1.03 : 0.89) : value ? 1.55 : 1.18;
       sun.color.set(value && model.bed ? 0xffc88c : 0xffefd6);
       scene.fog =
         value && t > 0
@@ -148,7 +148,8 @@ function World(props) {
               0.0095,
             )
           : null;
-      scene.environmentIntensity = value ? 0.46 : 0.65;
+      scene.environmentIntensity =
+        t === 0 ? (value ? 0.39 : 0.53) : value ? 0.46 : 0.65;
       controls.maxPolarAngle = value && t > 0 ? 1.42 : 1.48;
       sun.shadow.camera.left = sun.shadow.camera.bottom = value ? -22 : -12;
       sun.shadow.camera.right = sun.shadow.camera.top = value ? 22 : 12;
