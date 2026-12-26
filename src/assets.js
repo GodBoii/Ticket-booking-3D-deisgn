@@ -1,3 +1,4 @@
+import { harbour } from "./harbour";
 import { busTerminal } from "./sleeperTerminal";
 import { vehicleFinish } from "./finishes";
 import { railStation } from "./expressStation";
@@ -25,6 +26,8 @@ function load(name) {
           if (
             [
               "jet",
+              "ferry",
+              "recliner",
               "coach",
               "suburban",
               "suburban-car",
@@ -95,59 +98,11 @@ export function exterior(t, source, scene, carModel, schedule, model) {
   if (t === 2) return busTerminal(scene, source, model, groundTexture, maps);
   if (t === 1)
     return railStation(scene, source, carModel, model, groundTexture, maps);
+  if (t === 3) return harbour(scene, source, model);
   const vehicle = source.clone(true);
   group.add(vehicle);
 
   if (t === 0) vehicle.rotation.z = 0.075;
-  if (t === 3) {
-    const g = new T.PlaneGeometry(130, 130, 250, 250);
-    const pos = g.attributes.position;
-    for (let i = 0; i < pos.count; i++) {
-      const x = pos.getX(i),
-        y = pos.getY(i);
-      pos.setZ(
-        i,
-        0.06 * Math.sin(x * 2 - y * 0.82) +
-          0.052 * Math.sin(5 * x + y * 1.7) +
-          0.051 * (Math.random() - 0.5),
-      );
-    }
-    g.computeVertexNormals();
-    const water = new T.Mesh(
-      g,
-      new T.MeshStandardMaterial({
-        map: groundTexture(3, 8, 8),
-        roughness: 0.46,
-        metalness: 0.1,
-        envMapIntensity: 0.16,
-      }),
-    );
-    water.rotation.x = -Math.PI / 2;
-    water.position.y = -0.26;
-    water.receiveShadow = true;
-    group.add(water);
-    const wake = new T.InstancedMesh(
-      new T.SphereGeometry(1, 5, 3),
-      new T.MeshBasicMaterial({
-        color: "#d5ffff",
-        transparent: true,
-        opacity: 0.44,
-      }),
-      1600,
-    );
-    for (let i = 0; i < wake.count; i++) {
-      const z = Math.random() * 35 - 9;
-      const x =
-        (i % 2 ? 1 : -1) * (2.58 + (z + 8) * (0.07 + Math.random() * 0.14));
-      wake.setMatrixAt(
-        i,
-        new T.Matrix4()
-          .makeScale(0.32 * Math.random(), 0.06, 0.52)
-          .setPosition(x, -0.18, z),
-      );
-    }
-    group.add(wake);
-  }
   scene.add(group);
   return {
     group,
