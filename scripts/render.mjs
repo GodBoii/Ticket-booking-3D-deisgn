@@ -81,9 +81,20 @@ try {
         ["6F", "track"],
       ],
       "karnataka-sarige": [["6C", "interior"]],
-      "private-sleeper": [["L3A", "interior"]],
+      "private-sleeper": [
+        ["L3A", "interior"],
+        ["L3B", "aisle"],
+        ["L3C", "road"],
+        ["U3A", "upper"],
+        ["U3B", "double"],
+      ],
     };
     for (const [choice, suffix] of previews[name]) {
+      if (name === "private-sleeper" && choice === "U3A") {
+        await click("Back to overview");
+        await click("Upper");
+        await snap(name + "-upper-layout");
+      }
       await click("Map");
       const seat = p.getByRole("button", {
         name: new RegExp("^" + choice + " "),
