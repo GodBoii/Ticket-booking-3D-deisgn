@@ -1,0 +1,1077 @@
+import React, {
+  useEffect,
+  useState,
+  useMemo,
+  useRef,
+  lazy,
+  Suspense,
+} from "react";
+import { createRoot } from "react-dom/client";
+import {
+  Ticket,
+  ArrowUpRight,
+  ArrowRight,
+  ArrowLeft,
+  CircleHelp,
+  X,
+  Check,
+  Printer,
+  Box,
+  Grid2X2,
+  Eye,
+  RotateCcw,
+  Plus,
+  Minus,
+  Maximize,
+  Minimize,
+  Armchair,
+  Move3D,
+} from "lucide-react";
+import {
+  extras,
+  extrasTotal,
+  adjacent,
+  types,
+  services,
+  routesFor,
+  timesFor,
+  stands,
+  isArena,
+  venueLabel,
+  day,
+  slotKey,
+  layout,
+  money,
+} from "./data";
+import "@fontsource-variable/manrope";
+import "@fontsource-variable/fraunces";
+import "@fontsource-variable/fraunces/wght-italic.css";
+import "./style.css";
+const Scene = lazy(() => import("./Scene"));
+function startingPrice(type, section) {
+  return Math.min(
+    ...routesFor({ type, section }).flatMap((_, trip) =>
+      layout(type, trip, section)
+        .seats.filter((seat) => !seat.blocked)
+        .map((seat) => seat.price),
+    ),
+  );
+}
+const fares = types.map((_, type) =>
+  (services[type] ?? (isArena(type) ? stands : [null])).map((_, section) =>
+    startingPrice(type, section),
+  ),
+);
+function Poster({ type }) {
+  return (
+    <span
+      aria-hidden="true"
+      className="poster"
+      style={{
+        backgroundPosition:
+          (type % 2) * 100 + "% " + (Math.floor(type / 2) * 100) / 3 + "%",
+      }}
+    />
+  );
+}
+function Home({ choose, filter, setFilter }) {
+  return (
+    <main className="home">
+      <div className="intro">
+        <div>
+          <h1>
+            Pick your <em>seat.</em>
+          </h1>
+          <p>Preview your seat in 3D before you book.</p>
+        </div>
+        <div
+          className="filters"
+          role="group"
+          aria-label="Categories"
+          style={{ "--index": filter }}
+        >
+          {["All", "Travel", "Events"].map((label, i) => (
+            <button
+              key={label}
+              aria-pressed={filter === i}
+              onClick={() => setFilter(i)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="cards" key={filter}>
+        {types.map((title, i) => {
+          if (filter && filter !== (i < 4 ? 1 : 2)) return null;
+          return (
+            <button
+              key={title}
+              className="card"
+              aria-label={title}
+              aria-description={"From " + money(Math.min(...fares[i]))}
+              onPointerEnter={() =>
+                import("./assets").then((m) => m.preload(i))
+              }
+              onClick={() => choose(i)}
+            >
+              <span className="art">
+                <Poster type={i} />
+              </span>
+              <span className="label">
+                {title}
+                <ArrowUpRight />
+              </span>
+              <span className="stub">
+                <span>
+                  From <b>{money(Math.min(...fares[i]))}</b>
+                </span>
+                <i aria-hidden="true" />
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    </main>
+  );
+}
+function Modal({ title, close, children, busy = false }) {
+  const ref = useRef();
+  React.useLayoutEffect(() => {
+    const d = ref.current;
+    d.showModal();
+    return () => d.close();
+  }, []);
+  function dismiss(e) {
+    e.preventDefault();
+    const dialog = ref.current;
+    if (busy || dialog.classList.contains("closing")) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches)
+      return close();
+    dialog.classList.add("closing");
+    const exit = dialog.animate(
+      [
+        { opacity: 1, scale: 1 },
+        { opacity: 0, scale: 0.97 },
+      ],
+      { duration: 140, easing: "ease-in", fill: "forwards" },
+    );
+    exit.onfinish = () => {
+      if (dialog.isConnected) close();
+    };
+  }
+  return (
+    <dialog
+      ref={ref}
+      onCancel={dismiss}
+      aria-label={title}
+      onClick={(e) => {
+        if (e.target === ref.current) dismiss(e);
+      }}
+    >
+      <section>
+        <div className="row">
+          <h2>{title}</h2>
+          <button
+            className="round"
+            aria-label="Close"
+            disabled={busy}
+            onClick={dismiss}
+          >
+            <X />
+          </button>
+        </div>
+        {children}
+      </section>
+    </dialog>
+  );
+}
+async function api(path, method = "GET", body) {
+  const r = await fetch("/api/" + path, {
+    method,
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (!r.ok) throw Error(String(r.status));
+  return r.json();
+}
+const dateLabel = (date) =>
+  new Date(date + "T12:00").toLocaleDateString("en-IN", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+function serviceTitle(t) {
+  return services[t.type]?.[t.section || 0].name || types[t.type];
+}
+function Pass({ ticket: t, cancel }) {
+  const [confirm, set] = useState(false);
+  return (
+    <article className="pass">
+      <div className="art">
+        <Poster type={t.type} />
+      </div>
+      <div className="row">
+        <strong>{serviceTitle(t)}</strong>
+        <small>DEMO · {t.id.slice(0, 8).toUpperCase()}</small>
+      </div>
+      <h3>{routesFor(t)[t.trip]}</h3>
+      {venueLabel(t)}
+      <p>
+        {dateLabel(t.date)} · {t.time} IST
+      </p>
+      <div className="row">
+        <b>
+          {t.type === 1 && t.section === 1 ? "Preview only · " : ""}
+          {t.seats.join(", ")}
+        </b>
+        <b>{money(t.total)}</b>
+      </div>
+      <p>{t.name}</p>
+      {t.snacks?.map(
+        (n, i) =>
+          n > 0 && (
+            <p key={i}>
+              {n} × {extras[i].name}
+            </p>
+          ),
+      )}
+      <small>Sample reservation · Not valid for entry or travel</small>
+      <div className="row actions">
+        {confirm ? (
+          <>
+            <button onClick={() => set(false)}>Keep ticket</button>
+            <button className="danger" onClick={() => cancel(t.id)}>
+              Confirm cancellation
+            </button>
+          </>
+        ) : (
+          <>
+            <button
+              onClick={(e) => {
+                let p = e.currentTarget.closest("article");
+                p.classList.add("printing");
+                window.print();
+                p.classList.remove("printing");
+              }}
+            >
+              <Printer size={16} />
+              Print
+            </button>
+            <button onClick={() => set(true)}>Cancel ticket</button>
+          </>
+        )}
+      </div>
+    </article>
+  );
+}
+function App() {
+  const [pick, choose] = useState(null),
+    [popup, show] = useState(null),
+    [tickets, setTickets] = useState([]),
+    [error, fail] = useState("");
+  const type = pick?.type;
+  const [filter, setFilter] = useState(0);
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [pick]);
+  function start(i) {
+    if (services[i]) show(i);
+    else choose({ type: i, section: 0 });
+  }
+  async function refresh() {
+    try {
+      setTickets(await api("tickets"));
+      fail("");
+    } catch {
+      fail("Could not reach the reservation server. Please retry.");
+    }
+  }
+  useEffect(() => {
+    refresh();
+  }, []);
+  function openTickets() {
+    refresh();
+    show("tickets");
+  }
+  async function cancel(id) {
+    try {
+      await api("tickets/" + id, "DELETE", {});
+      await refresh();
+      show("tickets");
+    } catch {
+      fail("Cancellation failed. Check your connection.");
+    }
+  }
+  return (
+    <>
+      <header>
+        <button className="brand" onClick={() => choose(null)}>
+          <img src="/mark.svg" alt="" />
+          Seatly
+        </button>
+        <nav>
+          <button
+            className="helpButton"
+            aria-label="Help"
+            onClick={() => show("help")}
+          >
+            <CircleHelp size={18} /> <span>How it works</span>
+          </button>
+          <button className="wallet" onClick={openTickets}>
+            <Ticket size={19} />
+            My tickets{tickets.length > 0 && <b>{tickets.length}</b>}
+          </button>
+        </nav>
+      </header>
+      {!pick ? (
+        <Home choose={start} filter={filter} setFilter={setFilter} />
+      ) : (
+        <Booking
+          key={type + "-" + pick.section}
+          type={type}
+          initialSection={pick.section}
+          switchType={() => show(type)}
+          back={() => choose(null)}
+          done={(t) => {
+            refresh();
+            show(t);
+          }}
+        />
+      )}
+      {typeof popup === "number" ? (
+        <Modal
+          title={popup === 1 ? "Which train?" : "Which bus?"}
+          close={() => show(null)}
+        >
+          <div className="services">
+            {services[popup].map(
+              ({ name, title, description, image }, section) => (
+                <button
+                  key={name}
+                  onPointerEnter={() =>
+                    import("./assets").then((m) => m.preload(popup, section))
+                  }
+                  onClick={() => {
+                    choose({ type: popup, section });
+                    show(null);
+                  }}
+                >
+                  <span
+                    className="servicePhoto"
+                    style={{
+                      backgroundPosition:
+                        (image % 2) * 100 +
+                        "% " +
+                        Math.floor(image / 2) * 100 +
+                        "%",
+                    }}
+                  />
+                  <div>
+                    <span>{name}</span>
+                    <b>{title}</b>
+                    <span>{description}</span>
+                    <strong>From {money(fares[popup][section])}</strong>
+                  </div>
+                  <ArrowUpRight />
+                </button>
+              ),
+            )}
+          </div>
+        </Modal>
+      ) : (
+        popup && (
+          <Modal
+            title={
+              popup === "help"
+                ? "How Seatly works"
+                : popup === "tickets"
+                  ? "My tickets"
+                  : "Reservation confirmed"
+            }
+            close={() => show(null)}
+          >
+            {popup === "help" ? (
+              <div className="help">
+                <h3>Choose a trip or event</h3>
+                <p>
+                  Select a category, route or show, then a date and time. Times
+                  are in India Standard Time.
+                </p>
+                <h3>See the view</h3>
+                <p>
+                  Drag to look around. Tap a seat to preview it, then add it to
+                  your booking. Use the map to compare rows or choose up to six
+                  seats.
+                </p>
+                <h3>Save a demo ticket</h3>
+                <p>
+                  Reservations use sample schedules and shared local inventory.
+                  No payment is taken. Tickets are tied to this browser through
+                  a cookie. Print or cancel them in My tickets.
+                </p>
+              </div>
+            ) : (
+              <>
+                {error && <p role="alert">{error}</p>}
+                {popup === "tickets" ? (
+                  tickets.length ? (
+                    tickets.map((t) => (
+                      <Pass key={t.id} ticket={t} cancel={cancel} />
+                    ))
+                  ) : (
+                    !error && (
+                      <div className="empty">
+                        <Ticket size={44} />
+                        <h3>No tickets yet</h3>
+                        <p>
+                          Reservations made in this browser will appear here.
+                        </p>
+                        <button
+                          className="primary"
+                          onClick={() => {
+                            choose(null);
+                            show(null);
+                          }}
+                        >
+                          Explore tickets <ArrowRight />
+                        </button>
+                      </div>
+                    )
+                  )
+                ) : (
+                  <Pass ticket={popup} cancel={cancel} />
+                )}
+              </>
+            )}
+          </Modal>
+        )
+      )}
+    </>
+  );
+}
+function MapView({ model, inspect, selected, focus, busy, deck, type }) {
+  return (
+    <div className="map">
+      <strong>
+        {type < 4 ? "Front" : ["Pitch", "Court", "Stage", "Screen"][type - 4]}
+      </strong>
+      <div style={{ "--n": model.cols + 1 }}>
+        {model.seats
+          .filter((s) => s.deck === deck)
+          .map((s) => (
+            <React.Fragment key={s.id}>
+              {s.c === model.split && <span />}
+              <button
+                className={
+                  (selected.includes(s.id)
+                    ? "picked "
+                    : s.premium
+                      ? "premium "
+                      : "") + (s === focus ? "current" : "")
+                }
+                aria-label={s.id + " " + s.tier + " " + money(s.price)}
+                aria-pressed={selected.includes(s.id)}
+                disabled={busy(s)}
+                onClick={() => inspect(s)}
+              >
+                {s.id}
+              </button>
+            </React.Fragment>
+          ))}
+      </div>
+    </div>
+  );
+}
+function Booking({ type, back, done, initialSection, switchType }) {
+  const [slot, set] = useState({
+      type,
+      trip: 0,
+      section: initialSection,
+      date: day(1),
+      time: timesFor({ type, section: initialSection })[0],
+    }),
+    [selected, select] = useState([]),
+    [focus, look] = useState(null),
+    [deck, level] = useState(0),
+    [map, toggle] = useState(false),
+    [taken, reserve] = useState([]),
+    [review, checkout] = useState(false),
+    [sending, send] = useState(false),
+    [error, fail] = useState(""),
+    [full, expand] = useState(false),
+    [noGL, fallback] = useState(false);
+  const [wide, setWide] = useState(false),
+    [hover, setHover] = useState(null);
+  const summary = useRef(null);
+  const cam = useRef(null),
+    key = slotKey(slot);
+  const model = useMemo(
+    () => layout(type, slot.trip, slot.section),
+    [type, slot.trip, slot.section],
+  );
+  const busy = (s) => s.blocked || taken.includes(s.id);
+  const chosen = model.seats.filter((s) => selected.includes(s.id));
+  const [quantity, count] = useState(2),
+    [snacks, setSnacks] = useState([0, 0]);
+  const total = chosen.reduce((v, s) => v + s.price, 0);
+  function suggest() {
+    const picks = adjacent(model.seats, model.split, quantity, busy, deck);
+    if (!picks.length) {
+      fail("No adjacent seats available. Try a smaller group or another time.");
+      return;
+    }
+    select(picks.map((s) => s.id));
+    inspect(picks[0]);
+  }
+  function reset() {
+    setHover(null);
+    look(null);
+    cam.current?.reset();
+  }
+  function change(patch) {
+    set({ ...slot, ...patch });
+    select([]);
+    reset();
+    fail("");
+    reserve([]);
+  }
+  useEffect(() => {
+    let live = true;
+    async function update() {
+      try {
+        let data = await api("seats?slot=" + encodeURIComponent(key));
+        if (live) {
+          reserve(data);
+          fail((msg) => (msg.startsWith("Offline") ? "" : msg));
+        }
+      } catch {
+        if (live) fail("Offline. Reconnecting to the reservation server…");
+      }
+    }
+    update();
+    const interval = setInterval(update, 6000);
+    return () => {
+      live = false;
+      clearInterval(interval);
+    };
+  }, [key]);
+  useEffect(() => {
+    if (taken.some((x) => selected.includes(x))) {
+      select(selected.filter((x) => !taken.includes(x)));
+      checkout(false);
+      fail("Another booking took a seat. Please check your selection.");
+    }
+  }, [taken]);
+  useEffect(() => {
+    const escape = (e) => {
+      if (e.key === "Escape" && !document.querySelector("dialog[open]")) {
+        if (full) expand(false);
+        else reset();
+      }
+    };
+    window.addEventListener("keydown", escape);
+    return () => window.removeEventListener("keydown", escape);
+  }, [full]);
+  function inspect(s) {
+    if (!busy(s)) {
+      look(s);
+      fail("");
+    }
+  }
+  function add() {
+    select(
+      selected.includes(focus.id)
+        ? selected.filter((x) => x !== focus.id)
+        : [...selected, focus.id],
+    );
+    reset();
+  }
+  async function submit(e) {
+    e.preventDefault();
+    if (sending) return;
+    send(true);
+    try {
+      const ticket = await api("tickets", "POST", {
+        ...slot,
+        seats: selected,
+        snacks,
+        name: new FormData(e.target).get("name"),
+      });
+      reserve([...taken, ...selected]);
+      select([]);
+      reset();
+      done(ticket);
+    } catch (e) {
+      if (e.message === "409") {
+        reserve(
+          await api("seats?slot=" + encodeURIComponent(key)).catch(() => taken),
+        );
+        fail("A seat was just taken. Please choose again.");
+      } else
+        fail(
+          e.message === "400"
+            ? "Check the date, departure time and name."
+            : "Unable to confirm. Check My tickets before retrying.",
+        );
+    } finally {
+      send(false);
+      checkout(false);
+    }
+  }
+  const added = focus && selected.includes(focus.id);
+  function nextSeat(offset) {
+    const available = model.seats.filter((s) => !busy(s) && s.deck === deck);
+    if (available.length)
+      inspect(
+        available[
+          (available.indexOf(focus) + offset + available.length) %
+            available.length
+        ],
+      );
+  }
+  const availableColor = model.publicBus
+    ? "#275583"
+    : model.local
+      ? "#6591b2"
+      : [
+          "#21477a",
+          "#13647b",
+          "#294c77",
+          "#1c5e89",
+          "#bf2436",
+          "#1662b4",
+          "#6e42a5",
+          "#9e152d",
+        ][type];
+  return (
+    <main className="booking">
+      <div className="toolbar">
+        <button className="round" onClick={back} aria-label="All categories">
+          <ArrowLeft />
+        </button>
+        <h2>{serviceTitle(slot)}</h2>
+        <span>{venueLabel(slot)}</span>
+        {model.service && (
+          <button className="change" onClick={switchType}>
+            Switch {type === 1 ? "train" : "bus"}
+          </button>
+        )}
+      </div>
+      <div className="work">
+        <section className={"viewer " + (full ? "full" : "")}>
+          {!map ? (
+            <Suspense fallback={<p>Preparing 3D…</p>}>
+              <Scene
+                key={type}
+                {...{
+                  model,
+                  type,
+                  deck,
+                  focus,
+                  selected,
+                  taken,
+                  inspect,
+                  cam,
+                  setWide,
+                  setHover,
+                }}
+                unavailable={() => {
+                  fallback(true);
+                  toggle(true);
+                }}
+              />
+            </Suspense>
+          ) : (
+            <MapView
+              {...{ model, type, deck, focus, selected, busy, inspect }}
+            />
+          )}
+          <div className="tools">
+            <div className="switch">
+              <button
+                disabled={noGL}
+                aria-pressed={!map}
+                className={!map ? "on" : ""}
+                onClick={() => toggle(false)}
+              >
+                <Box />
+                3D
+              </button>
+              <button
+                aria-pressed={map}
+                className={map ? "on" : ""}
+                onClick={() => {
+                  setHover(null);
+                  setWide(false);
+                  toggle(true);
+                }}
+              >
+                <Grid2X2 />
+                Map
+              </button>
+            </div>
+            {model.bed && (
+              <div className="switch">
+                {["Lower", "Upper"].map((v, i) => (
+                  <button
+                    key={v}
+                    aria-pressed={i === deck}
+                    className={i === deck ? "on" : ""}
+                    onClick={() => {
+                      level(i);
+                      reset();
+                    }}
+                  >
+                    {v}
+                  </button>
+                ))}
+              </div>
+            )}
+            <button
+              className="round"
+              aria-label="Toggle fullscreen"
+              onClick={() => expand(!full)}
+            >
+              {full ? <Minimize /> : <Maximize />}
+            </button>
+          </div>
+          {!map && !focus && (
+            <button
+              className={"exterior " + (wide ? "emphasis" : "")}
+              onClick={() => (wide ? reset() : cam.current?.exterior())}
+            >
+              {wide ? <Armchair size={16} /> : <Eye size={16} />}
+              {wide ? "Choose seats" : type < 4 ? "Exterior" : "Full venue"}
+            </button>
+          )}
+          {!map && (
+            <div className="zoom">
+              <button
+                aria-label="Zoom in"
+                onClick={() => cam.current?.zoom(0.8)}
+              >
+                <Plus />
+              </button>
+              <button
+                aria-label="Zoom out"
+                onClick={() => cam.current?.zoom(1.25)}
+              >
+                <Minus />
+              </button>
+              <button aria-label="Reset view" onClick={reset}>
+                <RotateCcw />
+              </button>
+            </div>
+          )}
+          {focus && !map && model.service && (
+            <div className="compare">
+              <button onClick={() => nextSeat(-1)} aria-label="Previous seat">
+                <ArrowLeft size={17} />
+              </button>
+              <span>Compare seats</span>
+              <button onClick={() => nextSeat(1)} aria-label="Next seat">
+                <ArrowRight size={17} />
+              </button>
+            </div>
+          )}
+          {focus ? (
+            <div className="detail" key={focus.id}>
+              <button aria-label="Back to overview" onClick={reset}>
+                <ArrowLeft />
+              </button>
+              <div>
+                <b>
+                  {focus.id} · {focus.tier}
+                </b>
+                <small>
+                  {focus.side} · {money(focus.price)}
+                </small>
+              </div>
+              {map && !noGL && (
+                <button
+                  aria-label="Preview in 3D"
+                  onClick={() => toggle(false)}
+                >
+                  <Eye />
+                  View
+                </button>
+              )}
+              <button
+                className="primary"
+                disabled={busy(focus) || (!added && selected.length >= 6)}
+                onClick={add}
+              >
+                {added
+                  ? "Remove"
+                  : busy(focus)
+                    ? "Taken"
+                    : selected.length >= 6
+                      ? "Limit 6"
+                      : "Add seat"}
+              </button>
+            </div>
+          ) : (
+            <div className="hint">
+              {map ? <Armchair /> : <Move3D />}
+              {wide
+                ? "Drag to orbit · Scroll to zoom"
+                : hover && !map
+                  ? hover.id + " · " + hover.tier + " · " + money(hover.price)
+                  : noGL
+                    ? "3D unavailable · Select on map"
+                    : map
+                      ? "Select a seat to see details"
+                      : "Drag to rotate · Tap a seat to preview"}
+            </div>
+          )}
+        </section>
+        <aside ref={summary} tabIndex={-1}>
+          {total > 0 && (
+            <button
+              className="jump"
+              onClick={() => {
+                summary.current.focus({ preventScroll: true });
+                summary.current.scrollIntoView({
+                  block: "end",
+                  behavior: matchMedia("(prefers-reduced-motion: reduce)")
+                    .matches
+                    ? "instant"
+                    : "smooth",
+                });
+              }}
+            >
+              <span>
+                {chosen.length} {chosen.length === 1 ? "seat" : "seats"} ·{" "}
+                {money(total)}
+              </span>
+              <span>Booking details ↓</span>
+            </button>
+          )}
+          <h2>{type < 4 ? "Your trip" : "Your event"}</h2>
+          {model.local && (
+            <small>
+              Mumbai Local · Seat numbers are simulated for the preview.
+            </small>
+          )}
+          <label>
+            {type < 4 ? "Route" : "Event"}
+            <select
+              value={slot.trip}
+              onChange={(e) => change({ trip: +e.target.value })}
+            >
+              {routesFor(slot).map((v, i) => (
+                <option key={v} value={i}>
+                  {v}
+                </option>
+              ))}
+            </select>
+          </label>
+          {isArena(type) && (
+            <div className="stand">
+              Stand
+              <div className="sections" style={{ "--index": slot.section }}>
+                {stands.map((v, i) => (
+                  <button
+                    key={i}
+                    aria-pressed={slot.section === i}
+                    onClick={() => {
+                      if (i !== slot.section) change({ section: i });
+                    }}
+                  >
+                    {v}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+          <div className="dates">
+            <label>
+              Date
+              <input
+                type="date"
+                value={slot.date}
+                min={day()}
+                max={day(90)}
+                onChange={(e) => change({ date: e.target.value })}
+              />
+            </label>
+            <label>
+              Time (IST)
+              <select
+                value={slot.time}
+                onChange={(e) => change({ time: e.target.value })}
+              >
+                {timesFor(slot).map((v) => (
+                  <option key={v}>{v}</option>
+                ))}
+              </select>
+            </label>
+          </div>
+          <div className="legend">
+            <i style={{ background: map ? "#3363a0" : availableColor }} />
+            Available
+            <i />
+            Selected
+            <i />
+            Taken
+          </div>
+          <div className="row">
+            <b>Seats ({selected.length}/6)</b>
+            <button
+              disabled={!selected.length}
+              onClick={() => {
+                select([]);
+                reset();
+              }}
+            >
+              Clear
+            </button>
+          </div>
+          {!chosen.length && (
+            <div className="quick">
+              <select
+                value={quantity}
+                onChange={(e) => count(+e.target.value)}
+                aria-label="Adjacent seat count"
+              >
+                {Array.from(
+                  { length: Math.min(6, model.cols - model.split) },
+                  (_, i) => (
+                    <option key={i} value={i + 1}>
+                      {i + 1} {i ? "seats" : "seat"}
+                    </option>
+                  ),
+                )}
+              </select>
+              <button onClick={suggest}>
+                <Armchair size={16} />
+                Quick pick
+              </button>
+            </div>
+          )}
+          <div className="list" aria-live="polite">
+            {chosen.length ? (
+              chosen.map((s) => (
+                <button
+                  key={s.id}
+                  aria-label={"Remove seat " + s.id}
+                  onClick={() => {
+                    select(selected.filter((x) => s.id !== x));
+                    reset();
+                  }}
+                >
+                  {s.id} <X size={14} />
+                </button>
+              ))
+            ) : (
+              <small>Choose a seat in 3D or on the map.</small>
+            )}
+          </div>
+          {error && <p role="alert">{error}</p>}
+          <div className="row">
+            <span>{total ? "Total" : "From"}</span>
+            <h2>
+              {money(total || Math.min(...model.seats.map((s) => s.price)))}
+            </h2>
+          </div>
+          <button
+            className="primary"
+            disabled={
+              !total ||
+              !slot.date ||
+              Date.parse(slot.date + "T" + slot.time + ":00+05:30") <=
+                Date.now()
+            }
+            onClick={() => {
+              setSnacks([0, 0]);
+              checkout(true);
+            }}
+          >
+            Review booking <ArrowRight />
+          </button>
+          <small>
+            {!slot.date ||
+            Date.parse(slot.date + "T" + slot.time + ":00+05:30") <= Date.now()
+              ? "Choose a future date and time."
+              : "Demo inventory · No payment required"}
+          </small>
+        </aside>
+      </div>
+      {review && (
+        <Modal
+          title="Review booking"
+          busy={sending}
+          close={() => checkout(false)}
+        >
+          <form onSubmit={submit}>
+            <h3>{routesFor(slot)[slot.trip]}</h3>
+            {venueLabel(slot)}
+            <p>
+              {dateLabel(slot.date)} · {slot.time} IST
+            </p>
+            {chosen.map((s) => (
+              <p key={s.id} className="row">
+                {s.id} · {s.tier}
+                <b>{money(s.price)}</b>
+              </p>
+            ))}
+            {type === 7 && (
+              <div className="snacks">
+                <b>Snacks · optional</b>
+                {extras.map((extra, i) => (
+                  <div className="row" key={i}>
+                    <span>
+                      {extra.name} · {money(extra.price)}
+                    </span>
+                    <select
+                      aria-label={extra.name}
+                      value={snacks[i]}
+                      onChange={(e) =>
+                        setSnacks(
+                          snacks.map((n, j) => (j === i ? +e.target.value : n)),
+                        )
+                      }
+                    >
+                      {[0, 1, 2, 3, 4, 5, 6].map((n) => (
+                        <option key={n}>{n}</option>
+                      ))}
+                    </select>
+                  </div>
+                ))}
+              </div>
+            )}
+            <label>
+              Ticket holder
+              <input
+                required
+                pattern=".*\S.*"
+                name="name"
+                autoComplete="name"
+                placeholder="Full name"
+                maxLength={70}
+              />
+            </label>
+            <p className="row">
+              Total <b>{money(total + extrasTotal(snacks))}</b>
+            </p>
+            <p>
+              This demo reserves local seats only. No charge or travel
+              entitlement.
+            </p>
+            <button className="primary" aria-busy={sending} disabled={sending}>
+              {sending ? (
+                "Reserving…"
+              ) : (
+                <>
+                  Confirm reservation <Check />
+                </>
+              )}
+            </button>
+          </form>
+        </Modal>
+      )}
+    </main>
+  );
+}
+createRoot(document.getElementById("root")).render(<App />);
