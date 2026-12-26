@@ -1,8 +1,9 @@
+import { sleeperCabin, berth } from "./sleeper";
 import { localCabin, localSeat } from "./localCabin";
 import { surface } from "./finishes";
 import { expressCabin, expressSeat } from "./expressCabin";
 import { airCabin, airSeat } from "./aircraft";
-import { busCabin, busSeat, lettering } from "./india";
+import { busCabin, busSeat } from "./india";
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { venue } from "./venue";
@@ -13,7 +14,7 @@ export function build(scene, type, model, refresh, recliner, vehicleModel) {
     textures = [],
     geometry = {},
     materials = {};
-  const detailed = type === 0 || type === 1;
+  const detailed = type === 0 || type === 1 || model.bed;
   const metal = detailed
     ? surface("steel")
     : new T.MeshStandardMaterial({
@@ -84,18 +85,14 @@ export function build(scene, type, model, refresh, recliner, vehicleModel) {
     textures.push(map);
     return new T.MeshBasicMaterial({ map, side: T.DoubleSide });
   }
-  const sign = model.bed
-    ? new T.MeshBasicMaterial({
-        map: lettering("MALABAR    •    SLEEPER", "#e7bf79", "#101c32"),
-      })
-    : canvas(1024, 128, (c, w, h) => {
-        c.fillStyle = "#102045";
-        c.fillRect(0, 0, w, h);
-        c.fillStyle = "white";
-        c.font = "bold 74px Arial";
-        c.textAlign = "center";
-        c.fillText("S E A T L Y    /    3 D", 512, 91);
-      });
+  const sign = canvas(1024, 128, (c, w, h) => {
+    c.fillStyle = "#102045";
+    c.fillRect(0, 0, w, h);
+    c.fillStyle = "white";
+    c.font = "bold 74px Arial";
+    c.textAlign = "center";
+    c.fillText("S E A T L Y    /    3 D", 512, 91);
+  });
   const view = {
     box,
     curve,
@@ -107,6 +104,7 @@ export function build(scene, type, model, refresh, recliner, vehicleModel) {
     photo,
     canvas,
     sign,
+    deck: (level) => (parent = layers[level]),
     bowl: () => (parent = bowl),
     rear: () => (parent = rear),
     top: () => (parent = roof),
@@ -117,8 +115,9 @@ export function build(scene, type, model, refresh, recliner, vehicleModel) {
   else if (model.service?.model === "vande")
     expressCabin(view, model, vehicleModel);
   else if (model.local) localCabin(view, model, vehicleModel);
+  else if (model.bed) sleeperCabin(view, model, vehicleModel);
   else if (model.publicBus) busCabin(view, model);
-  else if (type < 4) vehicle(view, type, model);
+  else if (type === 3) ferry(view, model);
   else {
     venue(view, type, model);
     if (model.section) {
@@ -164,6 +163,7 @@ export function build(scene, type, model, refresh, recliner, vehicleModel) {
     if (type === 0) airSeat(view, s);
     else if (model.service?.model === "vande") expressSeat(view, s);
     else if (model.local) localSeat(view, s);
+    else if (model.bed) berth(view, s);
     else if (model.publicBus) busSeat(view, s);
     else if (!recliner) chair(view, s, type);
     else
@@ -210,6 +210,7 @@ export function build(scene, type, model, refresh, recliner, vehicleModel) {
     roof,
     upper,
     pieces,
+    berthLights: view.berthLights,
     dispose() {
       const resources = new Set([
         metal,
@@ -261,32 +262,6 @@ function chair({ box, curve, cyl, metal, satin, photo }, s, t) {
     silver = "#a6adb7";
   const cushion = (a, b, c, w, h, d, angle = 0) =>
     curve(x + a, y + b, z + c, w, h, d, color, angle, 0, 0, satin, s);
-  if (t === 2) {
-    box(x, y + 0.18, z, 0.74, 0.13, 2.04, black);
-    cushion(0, 0.31, 0, 0.725, 0.17, 1.98);
-    curve(x, y + 0.46, z + 0.68, 0.58, 0.16, 0.42, "#f3eee5");
-    cushion(0, 0.43, -0.47, 0.72, 0.09, 0.88);
-    for (let i = 0; i < 4; i++)
-      curve(x, y + 0.477, z - 0.16 - i * 0.046, 0.69, 0.012, 0.017, "#adbdcc");
-    box(x, y + 0.58, z - 0.99, 0.75, 1.13, 0.065, "#513833");
-    box(x, y + 0.83, z - 0.95, 0.46, 0.29, 0.035, black);
-    box(x, y + 0.83, z - 0.93, 0.41, 0.24, 0.01, "white", 0, 0, 0, photo(1));
-    for (let k of [-1, 1])
-      cyl(
-        x + k * 0.34,
-        y + 0.24,
-        z + 0.94,
-        0.04,
-        1.56,
-        0.04,
-        silver,
-        0,
-        0,
-        0,
-        metal,
-      );
-    return;
-  }
   const w = [0.515, 0.63, 0, 0.58, 0.6, 0.6, 0.62, 0.8][t],
     h = t < 4 ? 1.27 : t === 7 ? 1.12 : 0.98;
   box(x, y + 0.2, z, w * 0.63, 0.4, 0.32, black);
@@ -355,11 +330,11 @@ function chair({ box, curve, cyl, metal, satin, photo }, s, t) {
     box(x, y + 0.74, z + 0.36, 0.07, 0.028, 0.017, silver);
   }
 }
-function vehicle(v, t, model) {
-  const { box, curve, part, cyl, metal, glow, top, base, sign } = v;
-  const a = [2.24, 1.91, 1.55, 2.44][t],
-    len = [7.6, 7.5, 6.32, 5.9][t],
-    H = t === 2 ? 2.64 : 2.28;
+function ferry(v, model) {
+  const { box, curve, cyl, metal, glow, top, base, sign } = v;
+  const a = 2.44,
+    len = 5.9,
+    H = 2.28;
   const newGlass = new T.MeshStandardMaterial({
     transparent: true,
     opacity: 0.18,
@@ -370,10 +345,9 @@ function vehicle(v, t, model) {
   const white = "#e6ebf0",
     blue = "#153c84",
     glass = "#132843",
-    steel = "#99afc3",
-    navy = "#121b2b";
+    steel = "#99afc3";
   box(0, -0.125, 0, a * 2, 0.25, len * 2, "#323746");
-  curve(0, -0.39, 0, a * 2 + 0.18, 0.54, len * 2 + 0.3, t === 2 ? navy : white);
+  curve(0, -0.39, 0, a * 2 + 0.18, 0.54, len * 2 + 0.3, white);
   curve(0, -0.6, 0, a * 2 + 0.16, 0.23, len * 2 + 0.25, blue);
   for (const side of [-1, 1]) {
     const X = a * side;
@@ -382,7 +356,7 @@ function vehicle(v, t, model) {
     box(X, 0.55, 0, 0.145, 0.024, len * 2, blue);
     for (let r = 0; r < 6; r++) {
       const z = (len * (r - 2.5)) / 3;
-      box(X, 0.16, z, 0.128, 0.41, len / 3 - 0.025, t === 2 ? navy : "#cdd8e3");
+      box(X, 0.16, z, 0.128, 0.41, len / 3 - 0.025, "#cdd8e3");
       box(X, 0.22, z, 0.14, 0.026, 0.23, steel, 0, 0, 0, metal);
     }
     box(X + side * 0.075, 0.29, 0, 0.02, 0.31, 2.5, "white", 0, 0, 0, sign);
@@ -404,19 +378,6 @@ function vehicle(v, t, model) {
         );
         curve(X, 1.22, z + (k * gap) / 2, 0.17, 1.05, 0.048, steel);
       }
-      if (t === 2) {
-        box(X, 1.3, z, 0.15, 0.16, pitch, navy);
-        for (let i = 0; i < 5; i++)
-          cyl(
-            X - side * 0.1,
-            1.39,
-            z + pitch / 2 - 0.05 - i * 0.038,
-            0.062,
-            2.2,
-            0.062,
-            i % 2 ? "#7e4433" : "#4a2929",
-          );
-      }
       top();
       box(
         X + side * 0.043,
@@ -434,35 +395,8 @@ function vehicle(v, t, model) {
       base();
     }
     top();
-    if (t === 2) {
-      box(X, 2.485, 0, 0.13, 0.31, len * 2, navy);
-      for (let r = 0; r < model.rows; r++) {
-        const z = -len + (r + 0.5) * pitch;
-        box(X, 2, z - pitch / 2, 0.16, 0.81, 0.14, navy);
-        box(
-          X + side * 0.043,
-          2,
-          z,
-          0.024,
-          0.81,
-          pitch,
-          glass,
-          0,
-          0,
-          0,
-          newGlass,
-        );
-      }
-    } else box(X, H / 2 + 0.85, 0, 0.13, H - 1.68, len * 2, white);
-    curve(
-      side * (a - 0.32),
-      H - 0.19,
-      0,
-      0.72,
-      0.43,
-      len * 2,
-      t === 2 ? "#785244" : "#d2dae6",
-    );
+    box(X, H / 2 + 0.85, 0, 0.13, H - 1.68, len * 2, white);
+    curve(side * (a - 0.32), H - 0.19, 0, 0.72, 0.43, len * 2, "#d2dae6");
     for (let r = 0; r < model.rows; r++)
       box(
         side * (a - 0.33),
@@ -487,76 +421,38 @@ function vehicle(v, t, model) {
       glow,
     );
     base();
-    if (t < 3) {
-      for (let k of [-1, 1])
-        for (let dz of t === 1 ? [-0.55, 0.55] : [0]) {
-          let z = k * (len - 1.6) + dz;
-          cyl(X, -0.62, z, 1.09, 0.38, 1.09, "#101217", 0, 0, 1.571);
-          cyl(
-            X + side * 0.2,
-            -0.62,
-            z,
-            0.68,
-            0.08,
-            0.68,
-            steel,
-            0,
-            0,
-            1.571,
-            metal,
-          );
-          cyl(X + side * 0.26, -0.62, z, 0.3, 0.09, 0.3, navy, 0, 0, 1.571);
-        }
-      if (t === 1) box(side * 1.37, -1.2, 0, 0.12, 0.14, 43, steel);
-      if (t === 2) curve(X + side * 0.2, 1.31, -len - 1, 0.2, 0.43, 0.14, navy);
-    } else {
-      for (let j = 0; j < 15; j++)
-        cyl(X + side * 0.18, 0.37, j - 7, 0.035, 0.95, 0.035, white);
-      box(X + side * 0.18, 0.83, 0, 0.055, 0.05, 14.2, white);
-      curve(X + side * 0.18, -0.12, 0, 0.45, 0.36, 14.6, white);
-    }
+    for (let j = 0; j < 15; j++)
+      cyl(X + side * 0.18, 0.37, j - 7, 0.035, 0.95, 0.035, white);
+    box(X + side * 0.18, 0.83, 0, 0.055, 0.05, 14.2, white);
+    curve(X + side * 0.18, -0.12, 0, 0.45, 0.36, 14.6, white);
   }
   top();
-  curve(
-    0,
-    H + 0.13,
-    0,
-    2 * a + 0.16,
-    0.32,
-    len * 2 + 0.4,
-    t === 2 ? navy : white,
-  );
-  if (t === 3) {
-    curve(0, H + 0.55, 1, 1.4, 1, 2, blue);
-    box(0, H + 0.98, 1, 1.4, 0.14, 2, "#f46829");
-  }
+  curve(0, H + 0.13, 0, 2 * a + 0.16, 0.32, len * 2 + 0.4, white);
+  curve(0, H + 0.55, 1, 1.4, 1, 2, blue);
+  box(0, H + 0.98, 1, 1.4, 0.14, 2, "#f46829");
   base();
-  box(0, H / 2, -len, 2 * a, H, 0.1, t === 2 ? "#483530" : "#acbdcf");
+  box(0, H / 2, -len, 2 * a, H, 0.1, "#acbdcf");
   box(0, H / 2, len, 2 * a, H, 0.1, "#acbdcf");
   box(0, 1.39, -len + 0.06, 2.4, 0.3, 0.02, "white", 0, 0, 0, sign);
-  {
-    curve(0, 0.69, -len - 0.64, 2 * a + 0.15, 3, 1.36, t === 2 ? navy : white);
-    curve(0, 1.14, -len - 1.3, 2 * a - 0.13, 1.52, 0.19, glass);
-    for (let k of [-1, 1])
-      curve(
-        k * a * 0.77,
-        0.08,
-        -len - 1.34,
-        0.51,
-        0.13,
-        0.17,
-        "#ffedc7",
-        0,
-        0,
-        0,
-        glow,
-      );
-    if (t === 3) {
-      curve(0, -0.36, -len - 1.28, 5, 0.71, 4, white);
-      curve(0, -0.57, 0, 5.25, 0.34, 14, blue);
-      curve(0, -0.41, 6.49, 5.3, 0.55, 1.64, white);
-      for (let j = -2; j < 3; j++) cyl(j, 0.38, 7, 0.04, 0.91, 0.04, steel);
-      box(0, 0.83, 7, 4.87, 0.05, 0.052, white);
-    }
-  }
+  curve(0, 0.69, -len - 0.64, 2 * a + 0.15, 3, 1.36, white);
+  curve(0, 1.14, -len - 1.3, 2 * a - 0.13, 1.52, 0.19, glass);
+  for (let k of [-1, 1])
+    curve(
+      k * a * 0.77,
+      0.08,
+      -len - 1.34,
+      0.51,
+      0.13,
+      0.17,
+      "#ffedc7",
+      0,
+      0,
+      0,
+      glow,
+    );
+  curve(0, -0.36, -len - 1.28, 5, 0.71, 4, white);
+  curve(0, -0.57, 0, 5.25, 0.34, 14, blue);
+  curve(0, -0.41, 6.49, 5.3, 0.55, 1.64, white);
+  for (let j = -2; j < 3; j++) cyl(j, 0.38, 7, 0.04, 0.91, 0.04, steel);
+  box(0, 0.83, 7, 4.87, 0.05, 0.052, white);
 }
