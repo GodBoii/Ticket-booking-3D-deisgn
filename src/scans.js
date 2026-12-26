@@ -3,6 +3,8 @@ import * as T from "three";
 // Poly Haven CC0 scans. Tile size in metres, mean channel intensity,
 // surface contrast, relief depth and dry roughness.
 const scans = {
+  asphalt_03: [3, 0.32, 3.7, 0.011, 0.78],
+  gravel_floor: [2.35, 0.73, 2.4, 0.026, 0.92],
   teak_veneer: [2.2, 0.74, 1.7, 0.002, 0.38],
   concrete_floor_02: [3, 0.49, 1.45, 0.007, 0.82],
   grass_ground: [6, 0.46, 1.85, 0.023, 0.91],
