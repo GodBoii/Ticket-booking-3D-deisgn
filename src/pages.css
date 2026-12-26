@@ -645,3 +645,45 @@ body:has(.cleanView) .sceneHeader,
     animation: none;
   }
 }
+
+.tools .cinemaLevel {
+  width: auto;
+  max-width: 40vw;
+  height: 45px;
+  padding: 0 9px;
+  background: #0a1428ed;
+  color: white;
+  border: 1px solid #ffffff45;
+  border-radius: 11px;
+  font:
+    700 13px "Manrope Variable",
+    sans-serif;
+  cursor: pointer;
+}
+.map .boxMap {
+  grid-template-columns: repeat(2, 84px);
+  column-gap: clamp(42px, 16vw, 170px);
+  font-size: 13px;
+}
+.boxMap button {
+  height: 36px;
+}
+.boxMap button:nth-of-type(2n + 3) {
+  margin-top: 6px;
+}
+.scenePage:has(.cinemaLevel) .zoom {
+  top: auto;
+  transform: none;
+  bottom: 112px;
+}
+@media (max-width: 560px) {
+  .scenePage:has(.cinemaLevel):has(.detail) .zoom {
+    top: 165px;
+    bottom: auto;
+  }
+  .tools .cinemaLevel {
+    padding: 0 3px;
+    font-size: 12px;
+    min-width: 0;
+  }
+}
