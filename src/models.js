@@ -3,7 +3,7 @@ import { localCabin, localSeat } from "./localCabin";
 import { surface } from "./finishes";
 import { expressCabin, expressSeat } from "./expressCabin";
 import { airCabin, airSeat } from "./aircraft";
-import { busCabin, busSeat } from "./india";
+import { stateCabin, stateSeat } from "./msrtc";
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { venue } from "./venue";
@@ -14,7 +14,7 @@ export function build(scene, type, model, refresh, recliner, vehicleModel) {
     textures = [],
     geometry = {},
     materials = {};
-  const detailed = type === 0 || type === 1 || model.bed;
+  const detailed = type < 3;
   const metal = detailed
     ? surface("steel")
     : new T.MeshStandardMaterial({
@@ -116,7 +116,7 @@ export function build(scene, type, model, refresh, recliner, vehicleModel) {
     expressCabin(view, model, vehicleModel);
   else if (model.local) localCabin(view, model, vehicleModel);
   else if (model.bed) sleeperCabin(view, model, vehicleModel);
-  else if (model.publicBus) busCabin(view, model);
+  else if (model.publicBus) stateCabin(view, model, vehicleModel);
   else if (type === 3) ferry(view, model);
   else {
     venue(view, type, model);
@@ -164,7 +164,7 @@ export function build(scene, type, model, refresh, recliner, vehicleModel) {
     else if (model.service?.model === "vande") expressSeat(view, s);
     else if (model.local) localSeat(view, s);
     else if (model.bed) berth(view, s);
-    else if (model.publicBus) busSeat(view, s);
+    else if (model.publicBus) stateSeat(view, s);
     else if (!recliner) chair(view, s, type);
     else
       recliner.traverse((o) => {
