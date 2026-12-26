@@ -1,3 +1,4 @@
+import { shoreline } from "./location";
 import { scanned } from "./scans";
 import { Water } from "three/addons/objects/Water.js";
 import * as T from "three";
@@ -607,29 +608,34 @@ export function harbour(scene, source, model, refresh) {
       }
     }
   }
-  for (let i = -15; i <= 15; i++) {
-    const x = i * 5.4,
-      h = 3 + Math.pow(Math.sin(i * 13.56), 4) * 12;
-    box(stone, "#253347", x, h * 0.5, 63, 5.36, h, 6);
-    for (let floor = 2; floor < h; floor += 1.72)
-      for (let j = -2; j <= 2; j++) {
-        if ((i * j + Math.floor(floor)) % 4 === 0) continue;
-        box(
-          lamps,
-          (j + i) % 3 ? "#f8b36a" : "#8db0cc",
-          x + j * 0.91,
-          floor,
-          59.96,
-          0.51,
-          0.56,
-          0.09,
-        );
-      }
-    for (let floor = 1; floor < h; floor += 1.72)
-      box(paint, "#405062", x, floor, 59.88, 5.41, 0.09, 0.36);
-    box(steel, "#2f3742", x, h + 0.33, 63, 3.2, 0.67, 3.51);
-    box(stone, "#303740", x, 0.31, 57.5, 5.42, 1.54, 5.3);
-    box(lamps, ice, x, 0.86, 54.8, 5.29, 0.075, 0.081);
+  shoreline(yard, refresh, textures);
+  // Channel markers set back from the pontoons.
+  for (let i = -5; i <= 5; i++) {
+    const x = i * 7.63,
+      z = 38 + Math.sin(i * 2.71) * 3;
+    put(rod, rubber, "#302e32", x, -0.12, z, 0.65, 0.5, 0.65);
+    put(
+      rod,
+      paint,
+      i % 2 ? "#ac382c" : "#19896f",
+      x,
+      0.48,
+      z,
+      0.26,
+      1.26,
+      0.26,
+    );
+    put(
+      rod,
+      lamps,
+      i % 2 ? "#ff3822" : "#3dffbd",
+      x,
+      1.18,
+      z,
+      0.18,
+      0.18,
+      0.18,
+    );
   }
   for (let i = 0; i < 6; i++) {
     const x = i % 2 ? 32 + i * 4 : -33 - i * 4,
@@ -691,6 +697,11 @@ export function harbour(scene, source, model, refresh) {
   });
   cutaway.add(copy);
   return {
+    update(seconds) {
+      sea.material.uniforms.time.value = seconds * 0.21;
+      group.position.y = Math.sin(seconds * 1.21) * 0.026;
+      group.rotation.z = Math.sin(seconds * 0.91) * 0.0046;
+    },
     cutaway,
     group,
     yard,
@@ -707,7 +718,7 @@ export function harbour(scene, source, model, refresh) {
         root.removeFromParent();
         for (const mesh of root.children) {
           if (!mesh.isMesh) continue;
-          resources.add(mesh);
+          if (mesh.isInstancedMesh || mesh === sea) resources.add(mesh);
           resources.add(mesh.geometry);
           resources.add(mesh.material);
         }
