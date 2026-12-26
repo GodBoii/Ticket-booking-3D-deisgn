@@ -1,3 +1,4 @@
+import { stationFronts } from "./location";
 import { platform } from "./platform";
 import { scanned } from "./scans";
 import { localStops, localSigns, mumbaiDistrict } from "./mumbai";
@@ -164,6 +165,7 @@ export function railStation(scene, source, coach, model, maps, refresh) {
   const overhead = new T.Group();
   yard.add(overhead);
   platform(yard, true, false, maps);
+  stationFronts(yard, true, false, maps, refresh);
   block(0, -1.765, 44, 320, 0.18, 330, "#a49e89");
   for (const x of [0, 5.38, 10.76, -14.7]) {
     block(x, -1.632, 46, 5.38, 0.143, 277, "white", ballast);
@@ -361,16 +363,28 @@ export function railStation(scene, source, coach, model, maps, refresh) {
           "#9f2c1b",
           "white",
         );
-        for (let i = 0; i < 14; i++)
+        block(X(4.73), 1.713, z + 3.32, 0.164, 0.032, 3.85, "#ffdc98", light);
+        for (const k of [-1, 1]) {
           block(
-            X(4.721),
-            0.861,
-            z + 1.79 + i * 0.214,
-            0.138,
-            0.263,
-            0.135,
-            ["#e0aa2b", "#56a99e", "#df6131"][i % 3],
+            X(4.78),
+            1.21,
+            z + 3.32 + k * 1.89,
+            0.125,
+            1.058,
+            0.059,
+            steel,
+            iron,
           );
+          block(
+            X(4.685),
+            0.747,
+            z + 3.32 + k * 1.33,
+            0.213,
+            0.056,
+            0.51,
+            "#694534",
+          );
+        }
       }
       // Recessed station facade and clerestory glazing.
       block(X(9.43), 1.78, z, 0.337, 4.23, 8, "#d7c1a1");
@@ -384,6 +398,38 @@ export function railStation(scene, source, coach, model, maps, refresh) {
   }
   if (model.local)
     mumbaiDistrict({ block, beam, sign, iron, yard, maps, labels, model });
+  // Cross ties, insulated pads and adjacent cable runs at the visible switch end.
+  for (const x of [0, 5.38, 10.76]) {
+    for (const k of [-1, 1]) {
+      const rail = x + 0.873 * k;
+      for (let j = -43; j <= 23; j++) {
+        const z = j * 0.625;
+        block(rail, -1.506, z, 0.432, 0.027, 0.183, "#282522");
+        for (const side of [-1, 1]) {
+          block(
+            rail + side * 0.129,
+            -1.45,
+            z,
+            0.063,
+            0.036,
+            0.091,
+            "#77625a",
+            iron,
+          );
+          block(
+            rail + side * 0.129,
+            -1.423,
+            z,
+            0.034,
+            0.024,
+            0.033,
+            "#ad9b84",
+            iron,
+          );
+        }
+      }
+    }
+  }
   // Trackside cable ducts and inspection covers.
   for (const x of [2.68, 8.05]) {
     block(x, -1.537, 24, 0.421, 0.079, 174, "#7f776b");
@@ -474,9 +520,9 @@ export function railStation(scene, source, coach, model, maps, refresh) {
     if (!o.isMesh || !["windscreen", "visor"].includes(o.material.name)) return;
     if (!glazing.has(o.material)) {
       const glass = o.material.clone();
-      glass.metalness = 0.58;
+      glass.metalness = 0.22;
       glass.roughness = 0.105;
-      glass.envMapIntensity = 0.69;
+      glass.envMapIntensity = 1.62;
       glazing.set(o.material, glass);
     }
     o.material = glazing.get(o.material);
@@ -488,20 +534,20 @@ export function railStation(scene, source, coach, model, maps, refresh) {
     yard,
     overhead,
     reflect(renderer) {
-      if (probe || !group.visible || !yard.visible) return;
-      probe = new T.WebGLCubeRenderTarget(128, {
+      if (probe || !group.visible || !yard.visible || !scene.background?.image)
+        return;
+
+      probe = new T.WebGLCubeRenderTarget(256, {
         generateMipmaps: true,
         minFilter: T.LinearMipmapLinearFilter,
       });
       const camera = new T.CubeCamera(0.15, 115, probe);
       camera.position.set(1.83, 1.47, -10.9);
       group.visible = false;
-      const previous = scene.background;
-      if (!scene.background?.image) scene.background = new T.Color("#afcfeb");
+
       try {
         camera.update(renderer, scene);
       } finally {
-        scene.background = previous;
         group.visible = true;
         renderer.shadowMap.needsUpdate = true;
       }
