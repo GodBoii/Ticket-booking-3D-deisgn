@@ -51,7 +51,7 @@ function World(props) {
       antialias: true,
       alpha: true,
     });
-    renderer.localClippingEnabled = t === 0 || rail;
+    renderer.localClippingEnabled = t === 0 || rail || model.bed;
 
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = T.PCFShadowMap;
@@ -127,7 +127,7 @@ function World(props) {
       : null;
     const lowMemory = navigator.deviceMemory <= 4;
     const lighting =
-      (rail || t === 0) && !lowMemory
+      (rail || t === 0 || model.bed) && !lowMemory
         ? contactLighting(renderer, camera)
         : null;
     function renderView() {
@@ -165,7 +165,12 @@ function World(props) {
           : value
             ? 1.55
             : 1.18;
-      sun.color.set(value && model.bed ? 0xffc88c : 0xffefd6);
+      sun.color.set(model.bed ? 0xffc490 : 0xffefd6);
+      if (model.bed) {
+        sun.intensity = value ? 1.15 : 0.39;
+        hemis.intensity = value ? 0.71 : 0.46;
+        hemis.color.set(value ? 0xdce6ff : 0xffe4c2);
+      }
       scene.fog =
         value && t > 0
           ? new T.FogExp2(
@@ -184,6 +189,7 @@ function World(props) {
           : value
             ? 0.46
             : 0.65;
+      if (model.bed) scene.environmentIntensity = value ? 0.34 : 0.29;
       controls.maxPolarAngle = value && t > 0 ? 1.42 : 1.48;
       sun.shadow.camera.left = sun.shadow.camera.bottom = value ? -22 : -12;
       sun.shadow.camera.right = sun.shadow.camera.top = value ? 22 : 12;
@@ -206,6 +212,18 @@ function World(props) {
         (t === 0 && camera.aspect < 1 ? 1.52 : 1.25) / camera.aspect,
       );
     function distant() {
+      if (model.bed) {
+        const slim = camera.aspect < 1;
+        return [
+          slim
+            ? vector(5.1, 2.24, -18.2)
+            : vector(9.88, 2.57, -12.46).addScaledVector(
+                vector(0.68, 0.16, -0.82),
+                Math.max(0, 1.44 - camera.aspect) * 7,
+              ),
+          vector(0, 0.69, slim ? -5.52 : -2.49),
+        ];
+      }
       if (rail && camera.aspect < 1.22) {
         const factor = Math.min(1, camera.aspect / 1.22);
         return [
@@ -250,8 +268,9 @@ function World(props) {
       displayExterior(false);
       state.current.setHover(null);
       world.roof.visible = phase;
+      world.berthLights?.(phase ? active : null);
       if (fleet?.yard) fleet.yard.visible = phase;
-      if (t === 0 || rail) world.bowl.visible = !phase;
+      if (t === 0 || rail || model.bed) world.bowl.visible = !phase;
       world.rear.visible = phase;
       world.upper.visible = state.current.deck === 1 || (phase && t === 2);
       scene.background = (phase && t < 4) || (t === 4 && active) ? sky : null;
@@ -312,8 +331,13 @@ function World(props) {
       const narrow = camera.aspect < 1;
       const dist = Math.max(15.8, (t >= 4 ? 17 : 11) / camera.aspect);
       controls.maxDistance = 65;
-      const eye =
-        t === 0
+      const eye = model.bed
+        ? narrow
+          ? vector(0, 18.6 + state.current.deck * 1.15, 2.15)
+          : vector(8, 13 + state.current.deck * 1.15, 3.2).multiplyScalar(
+              Math.max(1, 1.3 / camera.aspect),
+            )
+        : t === 0
           ? narrow
             ? vector(0.3, 17.5, 3)
             : vector(8, 13, 3)
@@ -361,11 +385,11 @@ function World(props) {
           eye.y - 0.07,
           s.z - 1,
         );
-      if (t < 4 && !model.local && s.side === "Window")
+      if (t < 4 && !model.local && !model.bed && s.side === "Window")
         aim = vector(
           s.x + Math.sign(s.x) * 1.4,
           eye.y - 0.12,
-          s.z - (t === 0 ? 0.65 : rail ? 0.74 : model.bed ? 1.16 : 0.26),
+          s.z - (t === 0 ? 0.65 : rail ? 0.74 : 0.26),
         );
       if (model.local) {
         const facing = s.r % 2 === 0 ? 1 : -1;
@@ -376,6 +400,14 @@ function World(props) {
               (s.side === "Window" ? 1.04 : s.side === "Aisle" ? -0.48 : -0.2),
           eye.y + 0.051,
           s.z + facing * (s.side === "Window" ? 0.63 : 1.24),
+        );
+      }
+      if (model.bed) {
+        eye = vector(s.x, s.y + 0.793, s.z + 0.46);
+        aim = vector(
+          s.x + [-0.54, -0.876, 0.548][s.c],
+          eye.y - 0.085,
+          s.z - 0.59,
         );
       }
       const v = aim.clone().sub(eye).normalize();
@@ -431,6 +463,11 @@ function World(props) {
         sky.repeat.x = Math.min(1, camera.aspect / 1.6);
         sky.offset.x = (1 - sky.repeat.x) / 2;
       }
+      if (model.bed) {
+        const scale = Math.min(1, camera.aspect / 1.65);
+        sky.repeat.set(0.496 * scale, 0.494);
+        sky.offset.set(0.75 - sky.repeat.x / 2, 0.003);
+      }
       if (t === 0) {
         // Centre-crop the sky quadrant instead of stretching clouds on portrait screens.
         const scale = camera.aspect / (1672 / 941);
@@ -462,7 +499,14 @@ function World(props) {
           if (!reduced.matches) {
             opening = true;
             state.current.setWide(true);
-            move(pos.clone().add(vector(2, 1, 1.5)), target, 46, 2450);
+            move(
+              pos
+                .clone()
+                .add(model.bed ? vector(0.5, 0.42, -0.28) : vector(2, 1, 1.5)),
+              target,
+              model.bed ? 49 : 46,
+              2450,
+            );
             controls.enabled = false;
           } else overview(!reduced.matches);
         }
@@ -484,7 +528,7 @@ function World(props) {
       for (const s of model.seats) {
         if (s.deck !== state.current.deck) continue;
         const ext = model.bed
-          ? vector(0.74, 0.65, 2)
+          ? vector(0.584, 0.52, 1.924)
           : vector(
               t === 7
                 ? 0.9
