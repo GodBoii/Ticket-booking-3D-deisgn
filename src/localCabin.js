@@ -13,7 +13,7 @@ const half = 8.958;
 export function localCabin(v, model, train) {
   const { part, box, curve, cyl, top, base, metal, glow, canvas } = v;
   const floor = surface("floor");
-  v.vinyl = surface("vinyl");
+  v.vinyl = v.scan("leather_red_02_rough");
   const rod = (x, y, z, d, h, rx = 0, rz = 0) =>
     cyl(x, y, z, d, h, d, steel, rx, 0, rz, metal);
   const loop = new T.TorusGeometry(1, 0.085, 8, 32);
