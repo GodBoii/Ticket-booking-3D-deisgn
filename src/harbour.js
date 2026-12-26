@@ -47,7 +47,8 @@ function hull(width, length) {
 export function harbour(scene, source, model, refresh) {
   const group = new T.Group(),
     yard = new T.Group();
-  scene.add(group, yard);
+  const cutaway = new T.Group();
+  scene.add(group, yard, cutaway);
   const textures = [];
   const wood = scanned("teak_veneer", refresh, textures);
   const paint = surface("paint"),
@@ -414,6 +415,36 @@ export function harbour(scene, source, model, refresh) {
     for (let i = 0; i < 16; i++)
       line(point(i / 16), point((i + 1) / 16), 0.042, rope, ropeColor);
   }
+  const lamps = new T.MeshBasicMaterial();
+  const warm = new T.Color(0xffba67).multiplyScalar(3.5);
+  const ice = new T.Color(0x85dfff).multiplyScalar(2.8);
+  for (const k of [-1, 1]) {
+    const height = model.section ? 3.22 : 2.93;
+    const side = k * (model.section ? beam * 0.93 : 2.572);
+    const start = model.section ? -L + 1.06 : -4.11;
+    const end = model.section ? L - 0.89 : 6.14;
+    box(
+      lamps,
+      warm,
+      side,
+      height,
+      (start + end) * 0.5,
+      0.066,
+      0.035,
+      end - start,
+    );
+    for (let j = 0; j < 9; j++) {
+      const z = start + ((j + 0.5) * (end - start)) / 9;
+      box(lamps, ice, k * (beam + 0.009), 0.91, z, 0.042, 0.045, 0.22);
+    }
+    if (!model.section)
+      box(lamps, warm, k * 2.47, 4.34, 0.41, 0.054, 0.036, 16.15);
+  }
+  for (const z of [-3, 3]) {
+    const light = new T.PointLight(0xffb564, 7.5, 5);
+    light.position.set(0, 2.82, z);
+    group.add(light);
+  }
   parent = yard;
   // Periodic wave slopes allow a seamless reflection across the harbour.
   const size = 256;
@@ -459,7 +490,8 @@ export function harbour(scene, source, model, refresh) {
     textureWidth: 768,
     textureHeight: 768,
     waterNormals: normals,
-    waterColor: 0x124856,
+    waterColor: 0x083044,
+    sunColor: 0x597da4,
     sunDirection: new T.Vector3(0.81, 0.48, 0.37).normalize(),
     distortionScale: 1.96,
   });
@@ -472,6 +504,13 @@ export function harbour(scene, source, model, refresh) {
   const edge = -beam - 0.72;
   for (let j = -5; j <= 5; j++) {
     const z = j * 3;
+    box(lamps, ice, edge, 0.57, z, 0.043, 0.035, 2.91);
+    box(lamps, warm, edge - 3.26, 1.807, z, 0.081, 0.061, 0.08);
+    if (j % 2 === 0) {
+      const light = new T.PointLight(0xffa85d, 6, 5.8);
+      light.position.set(edge - 2.84, 1.93, z);
+      yard.add(light);
+    }
     box(stone, "#958d82", edge - 1.7, 0.16, z, 3.4, 1.13, 2.98);
     box(tread, "#e3ab43", edge - 0.13, 0.736, z, 0.19, 0.023, 2.97);
     for (let i = -4; i <= 4; i++)
@@ -509,8 +548,91 @@ export function harbour(scene, source, model, refresh) {
       line([edge - 3.26, y, z - 1.5], [edge - 3.26, y, z + 1.5], 0.055);
     line([edge - 3.26, 0.76, z], [edge - 3.26, 1.79, z], 0.065);
   }
+  // Piers and moored launches sit across the fairway, below the skyline.
+  const tender = hull(1.23, 3.26);
+  const gel = surface("paint");
+  gel.side = T.DoubleSide;
+  for (const side of [-1, 1]) {
+    const x = side * 26;
+    box(wood, "#73543d", x, 0.26, 12, 2.3, 1, 46);
+    box(lamps, ice, x - side * 1.15, 0.68, 12, 0.06, 0.044, 46);
+    for (let j = -1; j <= 5; j++) {
+      const z = j * 6;
+      put(rod, steel, "#333e4a", x, 0.97, z, 0.22, 3.6, 0.22);
+      put(rod, lamps, warm, x, 2.87, z, 0.26, 0.32, 0.26);
+      for (const k of [-1, 1]) {
+        if ((j + 2 * side + k) % 5 === 0) continue;
+        const dx = x + k * 4.8;
+        put(
+          tender,
+          gel,
+          ["#e1ddcf", "#293f56", "#4a8791"][(j + 4 + k) % 3],
+          dx,
+          -0.35,
+          z,
+          1,
+          1,
+          1,
+          [0, (-k * Math.PI) / 2, 0],
+        );
+        for (const sign of [-1, 1]) {
+          for (let i = -2; i <= 2; i++)
+            line(
+              [dx + i, 0.58, z + sign * 1.12],
+              [dx + i, 1.17, z + sign * 1.12],
+              0.023,
+            );
+          line(
+            [dx - 2, 1.17, z + sign * 1.12],
+            [dx + 2, 1.17, z + sign * 1.12],
+            0.035,
+          );
+          line([dx, 3.5 + (j % 3), z], [dx + sign * 2.06, 0.64, z], 0.021);
+          for (let i = -1; i <= 1; i++)
+            box(
+              paint,
+              white,
+              dx + i * 0.81,
+              1.04,
+              z + sign * 1.06,
+              0.036,
+              0.68,
+              0.047,
+            );
+        }
+        box(glass, "#122738", dx, 1.04, z, 3.17, 0.76, 2.11);
+        box(lamps, j % 2 ? ice : warm, dx, 1.34, z, 3.21, 0.088, 2.14);
+        box(paint, white, dx, 1.48, z, 3.32, 0.17, 2.26);
+        line([dx, 1.56, z], [dx, 4 + (j % 3), z], 0.048);
+      }
+    }
+  }
+  for (let i = -15; i <= 15; i++) {
+    const x = i * 5.4,
+      h = 3 + Math.pow(Math.sin(i * 13.56), 4) * 12;
+    box(stone, "#253347", x, h * 0.5, 63, 5.36, h, 6);
+    for (let floor = 2; floor < h; floor += 1.72)
+      for (let j = -2; j <= 2; j++) {
+        if ((i * j + Math.floor(floor)) % 4 === 0) continue;
+        box(
+          lamps,
+          (j + i) % 3 ? "#f8b36a" : "#8db0cc",
+          x + j * 0.91,
+          floor,
+          59.96,
+          0.51,
+          0.56,
+          0.09,
+        );
+      }
+    for (let floor = 1; floor < h; floor += 1.72)
+      box(paint, "#405062", x, floor, 59.88, 5.41, 0.09, 0.36);
+    box(steel, "#2f3742", x, h + 0.33, 63, 3.2, 0.67, 3.51);
+    box(stone, "#303740", x, 0.31, 57.5, 5.42, 1.54, 5.3);
+    box(lamps, ice, x, 0.86, 54.8, 5.29, 0.075, 0.081);
+  }
   for (let i = 0; i < 6; i++) {
-    const x = i % 2 ? 19 + i * 4 : -17 - i * 4,
+    const x = i % 2 ? 32 + i * 4 : -33 - i * 4,
       z = 15 + i * 2;
     const skin = hull(1.46, 5.6),
       m = surface("paint");
@@ -532,15 +654,59 @@ export function harbour(scene, source, model, refresh) {
     mesh.receiveShadow = true;
     parent.add(mesh);
   }
+  // Retain the lower hull and deck fittings when the cabin roof is removed.
+  // Clip cloned materials only, so returning to the exterior restores every deck.
+  cutaway.position.y = -1.04;
+  const deckPlane = new T.Plane(new T.Vector3(0, -1, 0), -0.007);
+  const limits = model.section ? [L - 0.94, L - 0.75] : [8.28, 8.83];
+  const planes = [
+    deckPlane,
+    new T.Plane(new T.Vector3(0, 0, -1), -limits[0]),
+    new T.Plane(new T.Vector3(0, 0, 1), -limits[1]),
+  ];
+  // Close the horizontal section under the cabin and keep the bow intact.
+  const sole = new T.Mesh(
+    new T.BoxGeometry(2 * beam - 0.09, 0.094, limits[0] + limits[1] + 0.16),
+    tread,
+  );
+  sole.position.set(0, 0.983, (limits[1] - limits[0]) * 0.5);
+  sole.receiveShadow = true;
+  cutaway.add(sole);
+  const clipped = new Map();
+  const copy = group.clone();
+  copy.children
+    .filter((child) => child.isLight)
+    .forEach((child) => copy.remove(child));
+  copy.traverse((mesh) => {
+    if (!mesh.isMesh) return;
+    const src = mesh.material;
+    if (!clipped.has(src)) {
+      const m = src.clone();
+      m.clippingPlanes = planes;
+      m.clipIntersection = true;
+      m.clipShadows = true;
+      clipped.set(src, m);
+    }
+    mesh.material = clipped.get(src);
+  });
+  cutaway.add(copy);
   return {
+    cutaway,
     group,
     yard,
     dispose() {
+      cutaway.removeFromParent();
+      sole.geometry.dispose();
+      copy.traverse((o) => {
+        if (o.isInstancedMesh) o.dispose();
+      });
+      clipped.forEach((m) => m.dispose());
       if (original) group.remove(original);
       const resources = new Set([normals, ...textures]);
       for (const root of [group, yard]) {
         root.removeFromParent();
         for (const mesh of root.children) {
+          if (!mesh.isMesh) continue;
           resources.add(mesh);
           resources.add(mesh.geometry);
           resources.add(mesh.material);
