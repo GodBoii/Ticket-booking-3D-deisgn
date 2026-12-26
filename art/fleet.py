@@ -200,7 +200,7 @@ def paint(s):
         mesh(mat,pts,[(j,j+1,j+3,j+2) for j in range(0,240,2)])
     # Three flight deck panes per side, inset in a pale metal surround.
     panes=[((.034,1.43),(.91,1.33),(.99,1.94),(.035,2.03)),
-           ((.955,1.33),(1.51,1.43),(1.57,1.99),(1.04,1.94)),
+           ((.975,1.33),(1.49,1.43),(1.55,1.99),(1.06,1.94)),
            ((1.56,1.44),(2.13,1.6),(2.13,2.03),(1.62,1.99))]
     for pane in panes:
         pts=[]
@@ -209,13 +209,15 @@ def paint(s):
                 u,v=i/12,j/8
                 a,b,c,d=map(Vector,pane)
                 t,y=a.lerp(b,u).lerp(d.lerp(c,u),v)
-                z=-17.14+1.12*(y-1.43)+.46*t*t
+                # Find the crown at this height; sweep aft from the centre post.
                 for near,far in zip(stations,stations[1:]):
-                    if z<=far[0]:
-                        centre,w,h=[p+(q-p)*(z-near[0])/(far[0]-near[0]) for p,q in zip(near[1:],far[1:])]
+                    top=near[1]+near[3]
+                    if far[1]+far[3]>=y:
+                        crown=near[0]+(far[0]-near[0])*(y-top)/(far[1]+far[3]-top)
                         break
-                angle=t*.64
-                pts.append((s*(w+.022)*sin(angle),centre+(h+.022)*cos(angle),z))
+                z=crown+.455*t*t
+                x,_,_=skin(s,z,y,.013)
+                pts.append((x,y+.021,z-.009))
         mesh('glass',pts,[(i,i+1,i+10,i+9) for i in range(108) if i%9!=8])
     # Split colour fin graphic
     for mat,off in [('aqua',0),('ocean',.45)]:
@@ -291,7 +293,7 @@ def jet():
     for z in (-9,4,7.3):
         box('pearl',0,2.99,z,.055,.28,.16,.019,rx=.41)
     beam('port',(0,2.85,-3),(0,2.93,-3),.08)
-    # Export wings separately so the same geometry is visible from the cabin.
+    # Tag wing materials so the cabin can reuse the same geometry.
     body=dict(batches)
     batches.clear()
     for s in (-1,1): wing(s)
