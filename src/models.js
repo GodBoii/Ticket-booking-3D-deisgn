@@ -1,10 +1,11 @@
+import { expressCabin, expressSeat } from "./expressCabin";
 import { airCabin, airSeat } from "./aircraft";
 import { indiaCabin, commuterSeat, lettering } from "./india";
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { venue } from "./venue";
 export const vector = (...args) => new T.Vector3(...args);
-export function build(scene, type, model, refresh, recliner, aircraft) {
+export function build(scene, type, model, refresh, recliner, vehicleModel) {
   const batches = new Map(),
     pieces = [],
     textures = [],
@@ -17,7 +18,13 @@ export function build(scene, type, model, refresh, recliner, aircraft) {
   const satin = new T.MeshStandardMaterial({ roughness: 0.54, metalness: 0.1 });
   const glow = new T.MeshBasicMaterial();
   const unit = new T.BoxGeometry(),
-    soft = new RoundedBoxGeometry(1, 1, 1, type === 0 ? 2 : 1, 0.18),
+    soft = new RoundedBoxGeometry(
+      1,
+      1,
+      1,
+      type === 0 || model.service?.model === "vande" ? 2 : 1,
+      0.18,
+    ),
     round = new T.CylinderGeometry(0.5, 0.5, 1, 36);
   const rear = new T.Group(),
     bowl = new T.Group(),
@@ -105,7 +112,9 @@ export function build(scene, type, model, refresh, recliner, aircraft) {
     base: () => (parent = cabin),
     scene,
   };
-  if (type === 0) airCabin(view, model, aircraft);
+  if (type === 0) airCabin(view, model, vehicleModel);
+  else if (model.service?.model === "vande")
+    expressCabin(view, model, vehicleModel);
   else if (type === 1 || model.publicBus) indiaCabin(view, type, model);
   else if (type < 4) vehicle(view, type, model);
   else {
@@ -151,6 +160,7 @@ export function build(scene, type, model, refresh, recliner, aircraft) {
         shadow,
       );
     if (type === 0) airSeat(view, s);
+    else if (model.service?.model === "vande") expressSeat(view, s);
     else if (model.publicBus || model.local) commuterSeat(view, s, model.local);
     else if (!recliner) chair(view, s, type);
     else
