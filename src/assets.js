@@ -66,38 +66,9 @@ export function assets(t, model) {
 export function exterior(t, source, scene, carModel, schedule, model) {
   const group = new T.Group();
   const maps = [];
-  const groundTexture = (i, width, height) => {
-    const tile = new T.Texture();
-    tile.wrapS = tile.wrapT = T.MirroredRepeatWrapping;
-    tile.colorSpace = T.SRGBColorSpace;
-    tile.repeat.set(width, height);
-    tile.anisotropy = 8;
-    maps.push(tile);
-    const img = new Image();
-    img.onload = () => {
-      const c = document.createElement("canvas");
-      c.width = c.height = 512;
-      c.getContext("2d").drawImage(
-        img,
-        ((i % 2) * img.width) / 2 + 3,
-        (Math.floor(i / 2) * img.height) / 2 + 3,
-        img.width / 2 - 6,
-        img.height / 2 - 6,
-        0,
-        0,
-        512,
-        512,
-      );
-      tile.image = c;
-      tile.needsUpdate = true;
-      schedule();
-    };
-    img.src = "/surfaces.png";
-    return tile;
-  };
-  if (t === 2) return busTerminal(scene, source, model, groundTexture, maps);
+  if (t === 2) return busTerminal(scene, source, model, maps, schedule);
   if (t === 1)
-    return railStation(scene, source, carModel, model, groundTexture, maps);
+    return railStation(scene, source, carModel, model, maps, schedule);
   if (t === 3) return harbour(scene, source, model, schedule);
   const vehicle = source.clone(true);
   group.add(vehicle);
