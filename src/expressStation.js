@@ -1,5 +1,7 @@
+import { platform } from "./platform";
+import { scanned } from "./scans";
 import { localStops, localSigns, mumbaiDistrict } from "./mumbai";
-import { finish, surface } from "./finishes";
+import { surface } from "./finishes";
 import * as T from "three";
 import { lettering } from "./india";
 
@@ -9,7 +11,7 @@ const stations = [
   ["சென்னை சென்ட்ரல்", "CHENNAI CENTRAL", "MYSURU"],
 ];
 
-export function railStation(scene, source, coach, model, texture, maps) {
+export function railStation(scene, source, coach, model, maps, refresh) {
   const group = new T.Group(),
     yard = new T.Group();
   scene.add(group, yard);
@@ -41,7 +43,9 @@ export function railStation(scene, source, coach, model, texture, maps) {
     helper.position.set(...a).addScaledVector(v, size / 2);
     helper.scale.set(r, size, r);
     helper.updateMatrix();
-    batches.get(iron).push([helper.matrix.clone(), new T.Color(color)]);
+    const m = a[1] > 4.1 ? wires : iron;
+    if (!batches.has(m)) batches.set(m, []);
+    batches.get(m).push([helper.matrix.clone(), new T.Color(color)]);
   }
   const labels = new Map();
   function sign(parent, text, x, y, z, w, h, angle, bg, fg) {
@@ -152,16 +156,14 @@ export function railStation(scene, source, coach, model, texture, maps) {
     group.add(shadow);
   }
   // Railhead at -1.344 m, 1676 mm between the inner faces.
-  const ballast = new T.MeshStandardMaterial({
-    map: texture(2, 2, 105),
-    color: "#878481",
-  });
-  const paving = new T.MeshStandardMaterial({
-    map: texture(0, 3, 54),
-    color: "#fff1e1",
-  });
-  finish(ballast, "stone", 1.3, 0.021, 0.94, 0.02);
-  finish(paving, "stone", 1.75, 0.004, 0.68, 0.025);
+  const ballast = scanned("gravel_floor", refresh, maps);
+  ballast.color.set("#69615c");
+  const paving = scanned("concrete_floor_02", refresh, maps);
+  paving.color.set("#c8b9a2");
+  const wires = surface("steel");
+  const overhead = new T.Group();
+  yard.add(overhead);
+  platform(yard, true, false, maps);
   block(0, -1.765, 44, 320, 0.18, 330, "#a49e89");
   for (const x of [0, 5.38, 10.76, -14.7]) {
     block(x, -1.632, 46, 5.38, 0.143, 277, "white", ballast);
@@ -184,7 +186,7 @@ export function railStation(scene, source, coach, model, texture, maps) {
         0.253,
         j % 4 ? "#aaa397" : "#898783",
       );
-    block(x, 4.19, 46, 0.018, 0.018, 277, "#584637", iron);
+    block(x, 4.19, 46, 0.018, 0.018, 277, "#584637", wires);
     // Parabolic messenger between portals, with droppers to the contact wire.
     for (let z = -95; z < 180; z += 25) {
       const height = (i) => 5.24 - (0.57 * 4 * i * (10 - i)) / 100;
@@ -193,20 +195,20 @@ export function railStation(scene, source, coach, model, texture, maps) {
           h = height(i);
         beam([x, h, a], [x, height(i + 1), a + 2.5], 0.021, "#403a34");
         if (i % 2 === 1)
-          block(x, (h + 4.19) / 2, a, 0.011, h - 4.19, 0.011, steel, iron);
+          block(x, (h + 4.19) / 2, a, 0.011, h - 4.19, 0.011, steel, wires);
       }
     }
   }
   for (let z = -70; z < 180; z += 25) {
     for (const x of [-2.95, 13.74]) {
       for (const dz of [-0.16, 0.16])
-        block(x, 1.99, z + dz, 0.145, 7.63, 0.077, steel, iron);
+        block(x, 1.99, z + dz, 0.145, 7.63, 0.077, steel, wires);
       for (let j = 0; j < 13; j++)
         block(x, -1.36 + j * 0.565, z, 0.08, 0.048, 0.35, steel);
       block(x, -0.54, z, 0.46, 1.12, 0.6, "#918a80");
     }
     for (const y of [5.48, 5.99])
-      block(5.395, y, z, 16.96, 0.083, 0.16, steel, iron);
+      block(5.395, y, z, 16.96, 0.083, 0.16, steel, wires);
     for (let j = 0; j < 32; j++)
       block(
         -2.8 + j * 0.53,
@@ -216,14 +218,23 @@ export function railStation(scene, source, coach, model, texture, maps) {
         0.734,
         0.09,
         steel,
-        iron,
+        wires,
         j % 2 ? 0.8 : -0.8,
       );
     for (const x of [0, 5.38, 10.76]) {
-      block(x + 0.58, 4.88, z, 0.061, 1.27, 0.062, steel);
+      block(x + 0.58, 4.88, z, 0.061, 1.27, 0.062, steel, wires);
       beam([x + 0.58, 4.94, z], [x, 4.19, z], 0.036, steel);
       for (let i = 0; i < 6; i++)
-        block(x + 0.58, 5.25 + i * 0.043, z, 0.134, 0.027, 0.134, "#613724");
+        block(
+          x + 0.58,
+          5.25 + i * 0.043,
+          z,
+          0.134,
+          0.027,
+          0.134,
+          "#613724",
+          wires,
+        );
     }
   }
   for (const side of [-1, 1]) {
@@ -454,7 +465,7 @@ export function railStation(scene, source, coach, model, texture, maps) {
     });
     mesh.castShadow = mat !== light;
     mesh.receiveShadow = true;
-    yard.add(mesh);
+    (mat === wires ? overhead : yard).add(mesh);
   }
   // One probe beside the cab captures the real canopies, wires and platform.
   // Clone only glazing, since the rest of the coach materials are cached.
@@ -475,6 +486,7 @@ export function railStation(scene, source, coach, model, texture, maps) {
   return {
     group,
     yard,
+    overhead,
     reflect(renderer) {
       if (probe || !group.visible || !yard.visible) return;
       probe = new T.WebGLCubeRenderTarget(128, {
@@ -485,7 +497,7 @@ export function railStation(scene, source, coach, model, texture, maps) {
       camera.position.set(1.83, 1.47, -10.9);
       group.visible = false;
       const previous = scene.background;
-      scene.background = new T.Color("#afcfeb");
+      if (!scene.background?.image) scene.background = new T.Color("#afcfeb");
       try {
         camera.update(renderer, scene);
       } finally {
@@ -504,7 +516,10 @@ export function railStation(scene, source, coach, model, texture, maps) {
       for (const obj of [...group.children]) if (obj.isGroup) group.remove(obj);
       for (const root of [yard, group]) {
         root.traverse((o) => {
-          if (o.isInstancedMesh) o.dispose();
+          if (o.isInstancedMesh) {
+            o.dispose();
+            if (o.geometry !== geometry) o.material.dispose();
+          }
           if (o.isMesh && o.geometry !== geometry) o.geometry.dispose();
         });
         scene.remove(root);
