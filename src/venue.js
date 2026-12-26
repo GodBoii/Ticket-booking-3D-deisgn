@@ -127,7 +127,7 @@ export function venue(v, t, model) {
   }
   if (!concert) {
     if (cinema) top();
-    const back = model.seats.at(-1),
+    const back = model.seats[model.rows * model.cols - 1],
       edge = back.z + pitch * 0.5;
     const rail = cinema ? "#aa7b48" : "#acb8c0";
     for (let i = -6; i <= 6; i++) {
