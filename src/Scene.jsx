@@ -385,7 +385,9 @@ function World(props) {
       if (fleet?.overhead) fleet.overhead.visible = phase;
       if (t < 3) world.bowl.visible = !phase;
       world.rear.visible = phase;
-      world.upper.visible = state.current.deck === 1 || (phase && t === 2);
+      world.upper.visible =
+        t === 7 || state.current.deck === 1 || (phase && t === 2);
+      if (t === 7) world.gallery.visible = phase || state.current.deck !== 1;
       scene.background = (t > 0 && t < 4) || (t === 4 && active) ? sky : null;
       renderer.shadowMap.needsUpdate = true;
       schedule();
@@ -403,7 +405,12 @@ function World(props) {
               : hover === s
                 ? "#64daff"
                 : color;
-          mesh.setColorAt(i, new T.Color(c));
+          const tint = new T.Color(c);
+          if (t === 7 && !active && state.current.deck && !s.deck)
+            tint.multiplyScalar(0.27);
+          if (t === 7 && !active && s.deck === 2 && state.current.deck === 2)
+            tint.multiplyScalar(2.6);
+          mesh.setColorAt(i, tint);
         });
         mesh.instanceColor.needsUpdate = true;
       }
@@ -447,6 +454,17 @@ function World(props) {
       const narrow = camera.aspect < 1;
       const dist = Math.max(15.8, (t >= 4 ? 17 : 11) / camera.aspect);
       controls.maxDistance = 65;
+      if (t === 7 && state.current.deck) {
+        const height = model.seats.find((s) => s.deck === state.current.deck).y;
+        const distance = Math.max(18.9, 15.6 / camera.aspect);
+        move(
+          vector(0, height + distance, 4.2),
+          vector(0, height, 1.25),
+          49,
+          animate ? 820 : 0,
+        );
+        return;
+      }
       const eye = model.publicBus
         ? narrow
           ? vector(0, 16.6, 2.21)
@@ -486,6 +504,7 @@ function World(props) {
       );
     }
     function preview(s) {
+      clearTimeout(timer);
       highlightStand(-1);
       opening = false;
       wide = false;
@@ -504,6 +523,9 @@ function World(props) {
               [0, 0, 0, 0, -model.distance, -model.distance, -22, -11][t],
             );
 
+      if (t === 7 && s.deck) {
+        eye.set(s.x - Math.sign(s.x) * 0.58, s.y + 1.29, s.z - 0.12);
+      }
       if (t === 3) {
         eye.y = 1.26;
         aim = vector(
@@ -780,23 +802,26 @@ function World(props) {
         best;
       for (const s of model.seats) {
         if (s.deck !== state.current.deck) continue;
-        const ext = model.bed
-          ? vector(0.584, 0.52, 1.924)
-          : vector(
-              t === 7
-                ? 0.9
-                : t === 0
-                  ? 0.505
-                  : model.local
-                    ? 0.446
-                    : model.publicBus
-                      ? model.cols === 5
-                        ? 0.395
-                        : 0.472
-                      : 0.56,
-              t < 4 ? 1.22 : 1,
-              0.64,
-            );
+        const ext =
+          t === 7 && s.deck
+            ? vector(0.98, 1.25, 1.03)
+            : model.bed
+              ? vector(0.584, 0.52, 1.924)
+              : vector(
+                  t === 7
+                    ? 0.9
+                    : t === 0
+                      ? 0.505
+                      : model.local
+                        ? 0.446
+                        : model.publicBus
+                          ? model.cols === 5
+                            ? 0.395
+                            : 0.472
+                          : 0.56,
+                  t < 4 ? 1.22 : 1,
+                  0.64,
+                );
         const hit = ray.ray.intersectBox(
           new T.Box3().setFromCenterAndSize(
             vector(s.x, s.y + ext.y / 2, s.z),
@@ -975,7 +1000,12 @@ function World(props) {
     cam.current?.colors();
   }, [selected, taken]);
   useLayoutEffect(() => {
-    if (model.bed && cam.current && !focus && deck !== lastDeck.current)
+    if (
+      (model.bed || t === 7) &&
+      cam.current &&
+      !focus &&
+      deck !== lastDeck.current
+    )
       cam.current.reset();
     lastDeck.current = deck;
   }, [deck]);
