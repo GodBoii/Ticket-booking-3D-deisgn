@@ -2,6 +2,7 @@
 from fleet import mesh, start, finish, beam, box, loft, palette, pi, sin, cos
 from vehicles import wheels, coach
 from vande import vande
+from suburban import suburban
 
 palette.update({
     'saffron':('ffad03',.34,.19), 'maroon':('b0091d',.28,.19),
@@ -15,56 +16,6 @@ def signals(z,x,y):
         box('rubber',s*x,y,z,.45,.286,.095,.047)
         for k in (-1,1):
             beam('lamp' if k==1 else 'port',(s*x+k*.097,y,z),(s*x+k*.097,y,z-.063),.073,20)
-
-def suburban(car):
-    start()
-    box('linen',0,.89,0,3.42,3.42,20.8,.245)
-    box('aluminium',0,2.44,0,3.44,.58,20.72,.25)
-    box('graphite',0,-.818,0,3.12,.37,20.84,.086)
-    for z in (-8.43,-6.84,6.84,8.43):
-        wheels(1.17,-.97,z,.43)
-    for s in (-1,1):
-        box('violet',1.71*s,-.063,0,.045,.841,20.4)
-        box('violet',1.71*s,2.102,0,.047,.115,20.35)
-        for z in (-9.35,-8.28,-5.58,-4.45,-3.32,-2.19,-1.06,1.06,2.19,3.32,4.45,5.58,8.28,9.35):
-            box('graphite',1.718*s,1.27,z,.053,1.137,.91,.026)
-            box('glass',1.75*s,1.27,z,.031,1.031,.833,.015)
-            for j in range(9):
-                box('aluminium',1.79*s,.824+j*.108,z,.026,.023,.858)
-        for z in (-6.963,0,6.963):
-            box('violet',1.74*s,.813,z,.061,2.551,1.746)
-            box('rubber',1.778*s,.82,z,.02,2.446,1.584)
-            box('graphite',1.797*s,.82,z,.02,2.35,1.28)
-            for k in (-1,1):
-                box('aluminium',1.824*s,.829,z+k*.648,.04,2.4,.044)
-            box('aluminium',1.832*s,-.412,z,.206,.084,1.738)
-        for i in range(6):
-            box('graphite',s*1.32,-.889,-5+2*i,.49,.59,1.727,.045)
-    for i in range(6):
-        box('aluminium',0,2.79,-8.62+i*3.25,1.78,.297,2.12,.14)
-        for j in range(9):
-            box('graphite',0,2.953,-9.4+i*3.25+j*.183,1.51,.016,.08)
-    if not car:
-        box('saffron',0,1.097,-10.365,3.284,2.866,.39,.181)
-        box('violet',0,-.416,-10.528,3.068,.185,.079,.035)
-        box('graphite',0,-.787,-10.543,3.18,.42,.29)
-        box('graphite',0,2.34,-10.606,.624,.31,.122,.059)
-        for s in (-1,1):
-            box('rubber',.775*s,1.372,-10.611,1.337,1.411,.126,.059)
-            box('tint',.775*s,1.372,-10.68,1.235,1.302,.057,.028)
-            beam('rubber',(.612*s,.695,-10.731),(1.117*s,1.526,-10.731),.026)
-            beam('lamp',(.133*s,2.34,-10.61),(.133*s,2.34,-10.711),.109,24)
-            beam('aluminium',(1.033*s,-.671,-10.56),(1.033*s,-.671,-10.974),.234,24)
-            beam('rubber',(s*.838,2.475,-10.24),(s*.838,2.475,-10.722),.084)
-        signals(-10.563,1.08,.31)
-        for j in range(18):
-            box('graphite',-1.36+.16*j,-1.122,-10.656,.061,.413,.113)
-        box('aluminium',0,-1.309,-10.663,2.9,.067,.127)
-    for s in (-1,1):
-        beam('graphite',(.45*s,2.71,2.25),(.45*s,3.37,4),.053)
-        beam('graphite',(.45*s,3.37,4),(.45*s,4.06,2.67),.05)
-    box('graphite',0,4.06,2.67,2.45,.076,.13)
-    finish('suburban-car' if car else 'suburban')
 
 def sarige():
     start()
