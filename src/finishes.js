@@ -96,7 +96,11 @@ export function surface(style) {
 
 export function vehicleFinish(material) {
   const code = material.name.replace(/^wing_/, "");
-  if (["visor", "glass", "tint", "windscreen"].includes(code)) {
+  if (
+    ["screen", "curtainGlass", "visor", "glass", "tint", "windscreen"].includes(
+      code,
+    )
+  ) {
     material.metalness = 0.26;
     material.roughness = 0.115;
     material.envMapIntensity = 0.78;
@@ -121,7 +125,7 @@ export function vehicleFinish(material) {
       bright ? 0.16 : aged ? 0.51 : 0.32,
       bright ? 0.96 : aged ? 0.64 : 0.82,
     );
-  } else if (["rubber", "seal", "trim"].includes(code)) {
+  } else if (["tyre", "rubber", "seal", "trim"].includes(code)) {
     finish(material, "grain", 3, 0.0019, 0.77, 0.015);
   } else if (!material.emissive?.getHex()) {
     finish(
