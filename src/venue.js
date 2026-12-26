@@ -1,9 +1,9 @@
+import { productionRig } from "./productionRig";
 import { auditorium, stadium } from "./venueDetails";
 import { surface } from "./finishes";
 import * as T from "three";
 export function venue(v, t, model) {
-  const { box, curve, photo, glow, top, base, canvas, sign, part, cyl, scene } =
-    v;
+  const { box, curve, glow, top, base, canvas, sign, part, cyl, scene } = v;
   const dark = "#171a25",
     steel = "#535768",
     warm = "#ffce8e";
@@ -181,116 +181,68 @@ export function venue(v, t, model) {
     if (cinema) base();
   }
   if (cinema || concert) {
-    const festival = concert
-      ? canvas(1024, 440, (c, w, h) => {
-          const g = c.createLinearGradient(0, 0, w, h);
-          g.addColorStop(0, "#311260");
-          g.addColorStop(0.6, "#cc206f");
-          g.addColorStop(1, "#340d51");
-          c.fillStyle = g;
-          c.fillRect(0, 0, w, h);
-          c.lineWidth = 2;
-          for (let j = 0; j < 70; j++) {
-            c.strokeStyle = "rgba(255,170,245,.52)";
-            c.beginPath();
-            for (let i = 0; i < w; i += 5)
-              c.lineTo(i, 125 + j * 3 + 99 * Math.sin(i * 0.009 + j * 0.055));
-            c.stroke();
-          }
-          c.fillStyle = "white";
-          c.font = "bold 78px Arial";
-          c.textAlign = "center";
-          c.fillText("S O U N D W A V E", 512, 249);
-        })
-      : null;
     const Z = cinema ? -11 : -22,
       W = cinema ? 10 : 14;
     box(0, -0.29, Z / 2, cinema ? 13 : 37, 0.5, -Z + 3, dark);
-    box(0, 3.6, Z - 0.3, W + 0.55, 6.2, 0.48, "#080815");
     if (cinema) {
+      box(0, 3.6, Z - 0.3, W + 0.55, 6.2, 0.48, "#080815");
       const screen = new T.PlaneGeometry(W, 5.6, 72, 1);
       const pts = screen.attributes.position;
       for (let i = 0; i < pts.count; i++) pts.setZ(i, 0.006 * pts.getX(i) ** 2);
       screen.computeVertexNormals();
-      part(screen, 0, 3.6, Z, 1, 1, 1, "white", 0, 0, 0, photo(1));
-      auditorium(v);
+      const image = new T.TextureLoader().load(
+        "/materials/frames.webp",
+        v.refresh,
+      );
+      image.colorSpace = T.SRGBColorSpace;
+      image.anisotropy = 8;
+      image.repeat.set(0.992, 0.321);
+      image.offset.set(0.004, (2 - model.trip) / 3 + 0.006);
+      const projection = new T.MeshBasicMaterial({ map: image });
+      projection.color.multiplyScalar(1.33);
+      part(screen, 0, 3.6, Z, 1, 1, 1, "white", 0, 0, 0, projection);
+      auditorium(v, model.trip);
     } else {
-      box(0, 3.6, Z, W, 5.6, 0.06, "white", 0, 0, 0, festival);
-      box(0, 6, Z - 2, 39, 15, 0.41, dark);
-      box(0, 0.18, Z + 2, 22, 0.8, 6, dark);
-      box(0, 0.18, Z + 7, 2.9, 0.8, 7, dark);
-      for (let k of [-1, 1]) {
-        box(0, 0.6, Z + 5, 22, 0.06, 0.1, "#ff7ee6", 0, 0, 0, glow);
-        box(k * 1.45, 0.59, Z + 7, 0.08, 0.05, 7, "#9567ff", 0, 0, 0, glow);
-        box(k * 9, 4, Z + 1, 3.2, 7, 0.2, "white", 0, 0, 0, festival);
-        for (let u = 0; u < 8; u++) {
-          const height = 1.35 + u * 0.62;
-          box(k * 11.07, height, Z + 1.7, 0.69, 0.58, 0.62, "#060610");
-          box(k * 11.07, height, Z + 2.02, 0.61, 0.02, 0.018, "#7a7297");
-        }
-        box(k * 7.46, 4, Z, 0.2, 8, 0.2, steel);
-        box(0, 7.88, Z, 23, 0.18, 0.2, steel);
-        for (let j = 0; j < 10; j++) {
-          const angle = k * (0.13 + j * 0.103),
-            color = j % 2 ? "#ff4bad" : "#9a7bff";
-          const cone = new T.ConeGeometry(1.05, 22, 20, 1, true);
-          const mat = new T.MeshBasicMaterial({
-            color,
-            transparent: true,
-            opacity: 0.095,
-            depthWrite: false,
-            blending: T.AdditiveBlending,
-            side: T.DoubleSide,
-          });
-          part(
-            cone,
-            k * (j + 1) + 11 * Math.sin(angle),
-            7 + 11 * Math.cos(angle) * 0.83,
-            Z + 1 + 6 * Math.cos(angle),
-            1,
-            1,
-            1,
-            "white",
-            Math.PI + 0.58,
-            0,
-            angle,
-            mat,
-          );
-          cyl(k * (j + 1), 7, Z + 1, 0.38, 0.42, 0.38, color, 1.57, 0, 0, glow);
-        }
+      productionRig(v, model.trip);
+      for (const k of [-1, 1]) {
         for (let r = 0; r < 12; r++)
           for (let j = 0; j < 17; j++) {
             const x = k * (2.3 + j * 0.68),
-              z = -17 + r * 0.95;
+              z = -16.3 + r * 0.92;
             curve(x, 0.64, z, 0.54, 0.59, 0.132, "#381e47");
             box(x, 0.36, z - 0.17, 0.51, 0.092, 0.39, "#261532");
-            box(x, 0.17, z - 0.16, 0.29, 0.36, 0.22, "#12101e");
+            for (const side of [-1, 1]) {
+              box(
+                x + side * 0.205,
+                0.166,
+                z - 0.152,
+                0.028,
+                0.367,
+                0.035,
+                "#718092",
+                -0.38,
+                0,
+                0,
+                v.metal,
+              );
+              box(
+                x + side * 0.205,
+                0.166,
+                z - 0.151,
+                0.028,
+                0.367,
+                0.035,
+                "#718092",
+                0.38,
+                0,
+                0,
+                v.metal,
+              );
+            }
           }
-        const lamp = new T.PointLight(k > 0 ? 0x902fff : 0xff167c, 186, 24);
+        const lamp = new T.PointLight(k > 0 ? 0x612bff : 0xff167c, 108, 24);
         lamp.position.set(k * 5, 4, -16);
         scene.add(lamp);
-        for (let i = 0; i < 6; i++) {
-          box(
-            k * (2 + i * 1.58),
-            0.84,
-            -17.58,
-            1.1,
-            0.48,
-            0.67,
-            "#100f15",
-            -0.11,
-          );
-          box(
-            k * (2 + i * 1.58),
-            1.05,
-            -17.57,
-            0.74,
-            0.045,
-            0.5,
-            "#212035",
-            -0.11,
-          );
-        }
       }
     }
     if (cinema) return;
@@ -317,6 +269,51 @@ export function venue(v, t, model) {
   if (!football && !concert) {
     top();
     box(0, 9.2, -distance, 4.8, 2.5, 4.8, "#080b16");
+    for (const dy of [-1, 1]) {
+      box(
+        0,
+        9.2 + dy * 1.26,
+        -distance,
+        4.96,
+        0.062,
+        4.96,
+        "#7bbefc",
+        0,
+        0,
+        0,
+        glow,
+      );
+      box(
+        0,
+        9.2 + dy * 1.37,
+        -distance,
+        5.04,
+        0.136,
+        5.04,
+        "#253040",
+        0,
+        0,
+        0,
+        v.metal,
+      );
+    }
+    for (const k of [-1, 1]) {
+      for (const sign of [-1, 1]) {
+        cyl(
+          k * 2.11,
+          13.3,
+          -distance + sign * 2.11,
+          0.043,
+          5.56,
+          0.043,
+          "#91949b",
+          0,
+          0,
+          0,
+          v.metal,
+        );
+      }
+    }
     const score = canvas(640, 240, (c, w, h) => {
       c.fillStyle = "#131e3b";
       c.fillRect(0, 0, w, h);
