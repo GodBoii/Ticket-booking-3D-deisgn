@@ -517,7 +517,13 @@ function App() {
       )}
       {typeof popup === "number" ? (
         <Modal
-          title={popup === 1 ? "Which train?" : "Which bus?"}
+          title={
+            popup === 3
+              ? "Which boat?"
+              : popup === 1
+                ? "Which train?"
+                : "Which bus?"
+          }
           close={() => show(null)}
         >
           {popup === 2 ? (
@@ -542,16 +548,28 @@ function App() {
                       show(null);
                     }}
                   >
-                    <span
-                      className="servicePhoto"
-                      style={{
-                        backgroundPosition:
-                          (image % 2) * 100 +
-                          "% " +
-                          Math.floor(image / 2) * 100 +
-                          "%",
-                      }}
-                    />
+                    {popup === 3 ? (
+                      <span
+                        className="servicePhoto"
+                        style={{
+                          background:
+                            "url(/fleet/boat-" +
+                            section +
+                            ".webp) center 53% / cover",
+                        }}
+                      />
+                    ) : (
+                      <span
+                        className="servicePhoto"
+                        style={{
+                          backgroundPosition:
+                            (image % 2) * 100 +
+                            "% " +
+                            Math.floor(image / 2) * 100 +
+                            "%",
+                        }}
+                      />
+                    )}
                     <div>
                       <span>{name}</span>
                       <b>{title}</b>
@@ -840,7 +858,7 @@ function Booking({ type, back, done, initialSection, switchType }) {
         <span>{venueLabel(slot)}</span>
         {model.service && (
           <button className="change" onClick={switchType}>
-            Switch {type === 1 ? "train" : "bus"}
+            Switch {type === 3 ? "boat" : type === 1 ? "train" : "bus"}
           </button>
         )}
       </div>
