@@ -658,12 +658,22 @@ function App() {
   );
 }
 function MapView({ model, inspect, selected, focus, busy, deck, type }) {
+  const balcony = type === 7 && deck > 0;
   return (
     <div className="map">
       <strong>
         {type < 4 ? "Front" : ["Pitch", "Court", "Stage", "Screen"][type - 4]}
       </strong>
-      <div style={{ "--n": model.cols + 1 }}>
+      <div
+        className={balcony ? "boxMap" : undefined}
+        style={{ "--n": model.cols + 1 }}
+      >
+        {balcony && (
+          <>
+            <b>Left</b>
+            <b>Right</b>
+          </>
+        )}
         {model.seats
           .filter((s) => s.deck === deck)
           .map((s) => (
@@ -676,6 +686,14 @@ function MapView({ model, inspect, selected, focus, busy, deck, type }) {
                     : s.premium
                       ? "premium "
                       : "") + (s === focus ? "current" : "")
+                }
+                style={
+                  balcony
+                    ? {
+                        gridColumn: s.side === "Left" ? 1 : 2,
+                        gridRow: 2 + (Math.abs(s.r) - 2) * 2 + s.c,
+                      }
+                    : undefined
                 }
                 aria-label={s.id + " " + s.tier + " " + money(s.price)}
                 aria-pressed={selected.includes(s.id)}
@@ -761,6 +779,11 @@ function Booking({ page, type, back, done, initialSection, switchType }) {
     [type, slot.trip, slot.section],
   );
   const busy = (s) => s.blocked || taken.includes(s.id);
+  const startingPrice = Math.min(
+    ...model.seats
+      .filter((s) => type !== 7 || s.deck === deck)
+      .map((s) => s.price),
+  );
   const chosen = model.seats.filter((s) => selected.includes(s.id));
   const [quantity, count] = useState(2),
     [snacks, setSnacks] = useState([0, 0]);
@@ -974,6 +997,25 @@ function Booking({ page, type, back, done, initialSection, switchType }) {
                 Map
               </button>
             </div>
+            {type === 7 && (
+              <select
+                aria-label="Cinema level"
+                className="cinemaLevel"
+                value={deck}
+                onChange={(e) => {
+                  const next = Number(e.target.value);
+                  if (next) count((q) => Math.min(2, q));
+                  setHover(null);
+                  look(null);
+                  fail("");
+                  level(next);
+                }}
+              >
+                <option value={0}>Main floor</option>
+                <option value={1}>Lower balcony</option>
+                <option value={2}>Upper balcony</option>
+              </select>
+            )}
             {model.bed && (
               <div className="switch">
                 {["Lower", "Upper"].map((v, i) => (
@@ -1089,7 +1131,9 @@ function Booking({ page, type, back, done, initialSection, switchType }) {
                     ? "3D unavailable · Select on map"
                     : map
                       ? "Select a seat to see details"
-                      : "Drag to rotate · Tap a seat to preview"}
+                      : type === 7 && deck
+                        ? "Tap a balcony seat on either side to preview"
+                        : "Drag to rotate · Tap a seat to preview"}
             </div>
           )}
         </section>
@@ -1134,7 +1178,7 @@ function Booking({ page, type, back, done, initialSection, switchType }) {
               ? chosen.length +
                 (chosen.length === 1 ? " seat · " : " seats · ") +
                 money(total)
-              : "From " + money(Math.min(...model.seats.map((s) => s.price)))}
+              : "From " + money(startingPrice)}
             <ArrowRight size={17} />
           </button>
         </div>
@@ -1240,7 +1284,12 @@ function Booking({ page, type, back, done, initialSection, switchType }) {
                   aria-label="Adjacent seat count"
                 >
                   {Array.from(
-                    { length: Math.min(6, model.cols - model.split) },
+                    {
+                      length:
+                        type === 7 && deck
+                          ? 2
+                          : Math.min(6, model.cols - model.split),
+                    },
                     (_, i) => (
                       <option key={i} value={i + 1}>
                         {i + 1} {i ? "seats" : "seat"}
@@ -1279,9 +1328,7 @@ function Booking({ page, type, back, done, initialSection, switchType }) {
             {error && <p role="alert">{error}</p>}
             <div className="row">
               <span>{total ? "Total" : "From"}</span>
-              <h2>
-                {money(total || Math.min(...model.seats.map((s) => s.price)))}
-              </h2>
+              <h2>{money(total || startingPrice)}</h2>
             </div>
             <button
               className="primary"
