@@ -343,8 +343,7 @@ h3 {
   gap: 20px;
 }
 .viewer,
-aside,
-dialog {
+aside {
   border-radius: 14px;
   box-shadow: 0 3px 14px #3727080e;
   overflow: hidden;
@@ -365,8 +364,7 @@ dialog {
   border-radius: 0;
   min-height: 0;
 }
-body:has(.full),
-body:has(dialog[open]) {
+body:has(.full) {
   overflow: hidden;
 }
 .viewer canvas,
@@ -487,8 +485,7 @@ body:has(dialog[open]) {
   height: 42px;
   padding: 0 16px;
 }
-aside,
-dialog {
+aside {
   background: var(--paper);
   border: 1px solid var(--line);
   color: var(--ink);
@@ -603,15 +600,6 @@ aside > .row:has(h2) {
     translate: 0 6px;
   }
 }
-dialog::backdrop {
-  animation: shade 0.2s;
-}
-@keyframes shade {
-  from {
-    opacity: 0;
-  }
-}
-
 aside > small {
   text-align: center;
 }
@@ -661,42 +649,6 @@ aside > small {
   background: #6e7886;
   border-color: #acb2bc;
 }
-dialog {
-  width: min(440px, 94%);
-  border: 0;
-  max-height: 88svh;
-  overflow: auto;
-  padding: 0;
-  animation: appear 0.22s ease-out;
-}
-dialog section {
-  padding: 26px;
-}
-dialog::backdrop {
-  background: #0c202299;
-  backdrop-filter: blur(6px);
-}
-dialog.closing {
-  pointer-events: none;
-}
-dialog.closing::backdrop {
-  animation: shade 0.14s ease-in reverse forwards;
-}
-.jump {
-  display: none;
-}
-aside:focus {
-  outline: none;
-}
-dialog p {
-  color: #50625d;
-  font-size: 14px;
-  line-height: 1.55;
-  margin: 12px 0 18px;
-}
-dialog h3 {
-  margin: 18px 0 6px;
-}
 .empty {
   text-align: center;
   margin-top: 24px;
@@ -735,15 +687,6 @@ dialog h3 {
   }
   .label {
     font-size: 20px;
-  }
-  .jump {
-    display: flex;
-    justify-content: space-between;
-    background: var(--ink);
-    color: white;
-    border-radius: 8px;
-    padding: 14px;
-    font-size: 14px;
   }
   .work {
     grid-template-columns: minmax(0, 1fr);
@@ -831,9 +774,6 @@ dialog h3 {
     width: 38px;
     height: 38px;
   }
-  dialog section {
-    padding: 18px;
-  }
   .tools {
     top: 10px;
     left: 8px;
@@ -880,28 +820,13 @@ dialog h3 {
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
-  *::after,
-  dialog::backdrop {
+  *::after {
     transition: none !important;
     animation: none !important;
   }
 }
 @media print {
   body {
-    background: white;
-  }
-  header,
-  main,
-  dialog section > *:not(.printing),
-  .actions {
-    display: none !important;
-  }
-  dialog {
-    position: static;
-    max-height: none;
-    box-shadow: none;
-  }
-  dialog::backdrop {
     background: white;
   }
 }
@@ -1122,10 +1047,6 @@ dialog h3 {
 }
 
 /* The full-width slides use native scrolling for touch and trackpads. */
-dialog:has(.busPicker) {
-  width: min(510px, 95%);
-  max-height: 94svh;
-}
 .busPicker .privateChoice {
   grid-template-columns: 32% 1fr auto;
   align-items: center;
@@ -1249,9 +1170,6 @@ dialog:has(.busPicker) {
   justify-content: center;
 }
 @media (max-width: 520px) {
-  dialog:has(.busPicker) section {
-    padding: 16px;
-  }
   .fleetHeading b {
     font-size: 14px;
   }
