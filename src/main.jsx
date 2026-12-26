@@ -38,6 +38,7 @@ import {
   stands,
   isArena,
   venueLabel,
+  ticketDetails,
   day,
   slotKey,
   layout,
@@ -215,8 +216,8 @@ function Pass({ ticket: t, cancel }) {
         <strong>{serviceTitle(t)}</strong>
         <small>DEMO · {t.id.slice(0, 8).toUpperCase()}</small>
       </div>
-      <h3>{routesFor(t)[t.trip]}</h3>
-      {venueLabel(t)}
+      <h3>{ticketDetails(t).route}</h3>
+      {ticketDetails(t).operator}
       <p>
         {dateLabel(t.date)} · {t.time} IST
       </p>
@@ -265,6 +266,181 @@ function Pass({ ticket: t, cancel }) {
     </article>
   );
 }
+function BusPicker({ initial, select }) {
+  const fleet = services[2].slice(1);
+  const track = useRef(null);
+  const [index, setIndex] = useState(Math.max(0, initial - 1));
+  const drag = useRef(null);
+  const moved = useRef(false);
+  const go = (i, instant = false) => {
+    const el = track.current;
+    const next = Math.max(0, Math.min(fleet.length - 1, i));
+    el.scrollTo({
+      left: el.clientWidth * next,
+      behavior:
+        instant || matchMedia("(prefers-reduced-motion: reduce)").matches
+          ? "instant"
+          : "smooth",
+    });
+  };
+  // The parent dialog has no layout until showModal() runs.
+  useEffect(() => {
+    const target = track.current;
+    const observer = new ResizeObserver(() => {
+      const active = target.querySelector('[aria-hidden="false"]');
+      if (active && target.clientWidth)
+        go(Array.from(target.children).indexOf(active), true);
+    });
+    observer.observe(target);
+    return () => observer.disconnect();
+  }, []);
+  const bus = fleet[index];
+  return (
+    <div
+      className="busPicker"
+      onKeyDown={(e) => {
+        if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+          e.preventDefault();
+          const next = Math.max(
+            0,
+            Math.min(
+              fleet.length - 1,
+              index + (e.key === "ArrowRight" ? 1 : -1),
+            ),
+          );
+          if (track.current.contains(document.activeElement))
+            track.current.children[next].focus({ preventScroll: true });
+          go(next);
+        }
+      }}
+    >
+      <div className="services">
+        <button className="privateChoice" onClick={() => select(0)}>
+          <img src="/fleet/coach.webp" alt="" />
+          <div>
+            <span>Private bus</span>
+            <b>Malabar Travels</b>
+            <span>AC sleeper · 2+1</span>
+            <strong>From {money(fares[2][0])}</strong>
+          </div>
+          <ArrowUpRight />
+        </button>
+      </div>
+      <div className="fleetHeading">
+        <b>Government buses</b>
+        <span>MSRTC</span>
+        <button
+          aria-label="Previous bus"
+          disabled={index === 0}
+          onClick={() => go(index - 1)}
+        >
+          <ArrowLeft size={17} />
+        </button>
+        <button
+          aria-label="Next bus"
+          disabled={index === fleet.length - 1}
+          onClick={() => go(index + 1)}
+        >
+          <ArrowRight size={17} />
+        </button>
+      </div>
+      <div
+        className="fleetTrack"
+        ref={track}
+        role="region"
+        aria-label="MSRTC buses"
+        aria-roledescription="carousel"
+        onScroll={(e) => {
+          const el = e.currentTarget;
+          setIndex(
+            Math.max(
+              0,
+              Math.min(
+                fleet.length - 1,
+                Math.round(el.scrollLeft / el.clientWidth),
+              ),
+            ),
+          );
+        }}
+        onPointerDown={(e) => {
+          moved.current = false;
+          if (e.pointerType !== "mouse" || e.button !== 0) return;
+          drag.current = { x: e.clientX, start: track.current.scrollLeft };
+        }}
+        onPointerMove={(e) => {
+          if (!drag.current) return;
+          const dx = e.clientX - drag.current.x;
+          if (Math.abs(dx) > 5) {
+            moved.current = true;
+            track.current.setPointerCapture(e.pointerId);
+            track.current.classList.add("dragging");
+            track.current.scrollLeft = drag.current.start - dx;
+          }
+        }}
+        onPointerCancel={() => {
+          drag.current = null;
+          track.current.classList.remove("dragging");
+        }}
+        onPointerUp={(e) => {
+          if (!drag.current) return;
+          const { x, start } = drag.current;
+          drag.current = null;
+          const dx = x - e.clientX;
+          const el = track.current;
+          el.classList.remove("dragging");
+          if (moved.current)
+            go(
+              Math.round(start / el.clientWidth) +
+                (Math.abs(dx) > el.clientWidth * 0.14 ? Math.sign(dx) : 0),
+            );
+        }}
+      >
+        {fleet.map((service, i) => (
+          <button
+            key={service.model}
+            tabIndex={i === index ? 0 : -1}
+            aria-hidden={i !== index}
+            aria-label={"Preview " + service.title + " in 3D"}
+            onClick={(e) => {
+              if (!moved.current || !e.detail) select(i + 1);
+            }}
+          >
+            <img
+              draggable={false}
+              alt=""
+              src={"/fleet/" + service.model + ".webp"}
+            />
+          </button>
+        ))}
+      </div>
+      <div className="fleetDots">
+        {fleet.map((service, i) => (
+          <button
+            key={service.model}
+            aria-label={"Show " + service.title}
+            aria-pressed={i === index}
+            onClick={() => go(i)}
+          >
+            {["Lal Pari", "Non-AC", "AC", "Shivneri", "Electric"][i]}
+          </button>
+        ))}
+      </div>
+      <div className="fleetInfo" aria-live="polite">
+        <div>
+          <b>{bus.title}</b>
+          <span>
+            {bus.description} · {bus.cols * 11} seats
+          </span>
+        </div>
+        <strong>From {money(fares[2][index + 1])}</strong>
+      </div>
+      <button className="primary fleetSelect" onClick={() => select(index + 1)}>
+        Choose {bus.title} <ArrowRight size={17} />
+      </button>
+    </div>
+  );
+}
+
 function App() {
   const [pick, choose] = useState(null),
     [popup, show] = useState(null),
@@ -344,40 +520,50 @@ function App() {
           title={popup === 1 ? "Which train?" : "Which bus?"}
           close={() => show(null)}
         >
-          <div className="services">
-            {services[popup].map(
-              ({ name, title, description, image }, section) => (
-                <button
-                  key={name}
-                  onPointerEnter={() =>
-                    import("./assets").then((m) => m.preload(popup, section))
-                  }
-                  onClick={() => {
-                    choose({ type: popup, section });
-                    show(null);
-                  }}
-                >
-                  <span
-                    className="servicePhoto"
-                    style={{
-                      backgroundPosition:
-                        (image % 2) * 100 +
-                        "% " +
-                        Math.floor(image / 2) * 100 +
-                        "%",
+          {popup === 2 ? (
+            <BusPicker
+              initial={pick?.type === 2 ? pick.section : 0}
+              select={(section) => {
+                choose({ type: 2, section });
+                show(null);
+              }}
+            />
+          ) : (
+            <div className="services">
+              {services[popup].map(
+                ({ name, title, description, image }, section) => (
+                  <button
+                    key={name}
+                    onPointerEnter={() =>
+                      import("./assets").then((m) => m.preload(popup, section))
+                    }
+                    onClick={() => {
+                      choose({ type: popup, section });
+                      show(null);
                     }}
-                  />
-                  <div>
-                    <span>{name}</span>
-                    <b>{title}</b>
-                    <span>{description}</span>
-                    <strong>From {money(fares[popup][section])}</strong>
-                  </div>
-                  <ArrowUpRight />
-                </button>
-              ),
-            )}
-          </div>
+                  >
+                    <span
+                      className="servicePhoto"
+                      style={{
+                        backgroundPosition:
+                          (image % 2) * 100 +
+                          "% " +
+                          Math.floor(image / 2) * 100 +
+                          "%",
+                      }}
+                    />
+                    <div>
+                      <span>{name}</span>
+                      <b>{title}</b>
+                      <span>{description}</span>
+                      <strong>From {money(fares[popup][section])}</strong>
+                    </div>
+                    <ArrowUpRight />
+                  </button>
+                ),
+              )}
+            </div>
+          )}
         </Modal>
       ) : (
         popup && (
@@ -631,7 +817,7 @@ function Booking({ type, back, done, initialSection, switchType }) {
       );
   }
   const availableColor = model.publicBus
-    ? "#275583"
+    ? model.service.colour
     : model.local
       ? "#6591b2"
       : [
