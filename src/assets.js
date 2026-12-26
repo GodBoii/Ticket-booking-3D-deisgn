@@ -98,7 +98,7 @@ export function exterior(t, source, scene, carModel, schedule, model) {
   if (t === 2) return busTerminal(scene, source, model, groundTexture, maps);
   if (t === 1)
     return railStation(scene, source, carModel, model, groundTexture, maps);
-  if (t === 3) return harbour(scene, source, model);
+  if (t === 3) return harbour(scene, source, model, schedule);
   const vehicle = source.clone(true);
   group.add(vehicle);
 
