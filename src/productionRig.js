@@ -12,16 +12,19 @@ function shaft(colour, time) {
     uniforms: { light: { value: new T.Color(colour) }, time },
     vertexShader: `varying vec2 beam;
    uniform float time;
+   varying float edge;
    void main(){
       beam=uv;
       vec4 p=instanceMatrix*vec4(position,1.);
       // Sweep around the fixed fixture, with a wider arc at the far end.
       p.x+=sin(time*.67+instanceMatrix[3].x*.26)*(1.-uv.y)*2.6;
-      gl_Position=projectionMatrix*modelViewMatrix*p;
+      vec3 eye=(modelViewMatrix*p).xyz;
+      edge=abs(dot(normalize(normalMatrix*mat3(instanceMatrix)*vec3(normal.x,0.,normal.z)),normalize(-eye)));
+      gl_Position=projectionMatrix*vec4(eye,1.);
    }`,
-    fragmentShader: `varying vec2 beam;uniform vec3 light;
+    fragmentShader: `varying vec2 beam;varying float edge;uniform vec3 light;
    void main(){
-     float fade=beam.y*beam.y;
+     float fade=beam.y*beam.y*smoothstep(.04,.82,edge);
      gl_FragColor=vec4(light,fade*.29);
      #include <colorspace_fragment>
    }`,
