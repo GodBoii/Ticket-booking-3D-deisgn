@@ -33,6 +33,7 @@ function World(props) {
   state.current = props;
   const { model, type: t, cam, focus, deck, selected, taken } = props;
   useLayoutEffect(() => {
+    const express = model.service?.model === "vande";
     const canvas = ref.current;
     const context = canvas.getContext("webgl2", {
       antialias: true,
@@ -48,7 +49,7 @@ function World(props) {
       antialias: true,
       alpha: true,
     });
-    renderer.localClippingEnabled = t === 0;
+    renderer.localClippingEnabled = t === 0 || express;
     renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = T.PCFShadowMap;
@@ -138,18 +139,38 @@ function World(props) {
       if (!fleet) return;
       container.visible = !value;
       fleet.group.visible = value;
+      if (fleet.yard) fleet.yard.visible = value;
       sun.position.set(...(value ? [10, 12, -10] : [-6, 11, -5]));
-      sun.intensity = t === 0 ? (value ? 1.03 : 0.89) : value ? 1.55 : 1.18;
+      sun.intensity = express
+        ? value
+          ? 1.21
+          : 0.82
+        : t === 0
+          ? value
+            ? 1.03
+            : 0.89
+          : value
+            ? 1.55
+            : 1.18;
       sun.color.set(value && model.bed ? 0xffc88c : 0xffefd6);
       scene.fog =
         value && t > 0
           ? new T.FogExp2(
               t === 3 ? 0x9ecbea : model.bed ? 0xffc780 : 0xb1d5ea,
-              0.0095,
+              express ? 0.016 : 0.0095,
             )
           : null;
-      scene.environmentIntensity =
-        t === 0 ? (value ? 0.39 : 0.53) : value ? 0.46 : 0.65;
+      scene.environmentIntensity = express
+        ? value
+          ? 0.36
+          : 0.44
+        : t === 0
+          ? value
+            ? 0.39
+            : 0.53
+          : value
+            ? 0.46
+            : 0.65;
       controls.maxPolarAngle = value && t > 0 ? 1.42 : 1.48;
       sun.shadow.camera.left = sun.shadow.camera.bottom = value ? -22 : -12;
       sun.shadow.camera.right = sun.shadow.camera.top = value ? 22 : 12;
@@ -159,7 +180,7 @@ function World(props) {
     const range = () =>
       [
         36,
-        model.local ? 19 : 21,
+        model.local ? 19 : 16.7,
         model.publicBus ? 13 : 15,
         26,
         160,
@@ -168,38 +189,56 @@ function World(props) {
         25,
       ][t] * Math.max(model.section % 2 ? 1.28 : 1, 1.25 / camera.aspect);
     function distant() {
+      if (express && camera.aspect < 1.22) {
+        const factor = Math.min(1, camera.aspect / 1.22);
+        return [
+          vector(4.15 + factor * 3.7, 2.32, -24.5),
+          vector(0, 0.8, -10.6),
+        ];
+      }
       const target =
         t < 4
-          ? vector(0, t === 3 ? 1.57 : 0.66, t === 1 ? -4.24 : 0)
+          ? vector(
+              0,
+              t === 3 ? 1.57 : 0.66,
+              express ? -8.07 : t === 1 ? -4.24 : 0,
+            )
           : vector(0, 0, t === 7 ? -2 : -model.distance);
       const dir =
         t === 0
           ? vector(0.82, 0.258, -0.7)
-          : t < 4
-            ? vector(
-                t === 1 ? 0.76 : 0.84,
-                t === 3 ? 0.29 : 0.195,
-                t === 1 ? -1.1 : -0.91,
-              )
-            : vector(0.018, 1, t === 6 ? 0.65 : 0.24);
+          : express
+            ? vector(0.681, 0.156, -1.16)
+            : t < 4
+              ? vector(
+                  t === 1 ? 0.76 : 0.84,
+                  t === 3 ? 0.29 : 0.195,
+                  t === 1 ? -1.1 : -0.91,
+                )
+              : vector(0.018, 1, t === 6 ? 0.65 : 0.24);
       return [
         target.clone().add(dir.normalize().multiplyScalar(range())),
         target,
       ];
     }
     const sky = new T.TextureLoader().load(
-      model.service ? "/landscape.png" : "/views.png",
+      express ? "/sky.png" : model.service ? "/landscape.png" : "/views.png",
       schedule,
     );
     sky.colorSpace = T.SRGBColorSpace;
     const idx = model.service?.landscape ?? (t < 4 ? t : 0);
     sky.repeat.set(0.496, 0.494);
     sky.offset.set((idx % 2) * 0.5 + 0.002, idx >= 2 ? 0.003 : 0.503);
+    if (express) {
+      sky.repeat.set(1, 1);
+      sky.offset.set(0, 0);
+    }
     function shell(phase) {
       displayExterior(false);
       state.current.setHover(null);
       world.roof.visible = phase;
-      if (t === 0) world.bowl.visible = !phase;
+      if (fleet?.yard) fleet.yard.visible = phase;
+      if (t === 0 || express) world.bowl.visible = !phase;
       world.rear.visible = phase;
       world.upper.visible = state.current.deck === 1 || (phase && t === 2);
       scene.background = (phase && t < 4) || (t === 4 && active) ? sky : null;
@@ -298,6 +337,12 @@ function World(props) {
             );
       if (model.local && s.r % 2 === 0)
         aim = vector(s.x, eye.y - 0.115, s.z + 1);
+      if (express && s.side === "Aisle")
+        aim = vector(
+          s.x - Math.sign(s.x) * 0.72,
+          eye.y + (s.r === 0 ? 0.17 : 0.028),
+          s.z - 1,
+        );
       if (t === 0 && s.side !== "Window")
         aim = vector(
           s.x - Math.sign(s.x) * (s.side === "Aisle" ? 0.52 : 0.21),
@@ -308,7 +353,7 @@ function World(props) {
         aim = vector(
           s.x + Math.sign(s.x) * 1.4,
           eye.y - 0.12,
-          s.z - (t === 0 ? 0.65 : model.bed ? 1.16 : 0.26),
+          s.z - (t === 0 ? 0.65 : express ? 0.74 : model.bed ? 1.16 : 0.26),
         );
       const v = aim.clone().sub(eye).normalize();
       yaw = Math.atan2(v.x, -v.z);
@@ -346,6 +391,10 @@ function World(props) {
       if (!w || !h) return;
       renderer.setSize(w, h, false);
       camera.aspect = w / h;
+      if (express) {
+        sky.repeat.x = Math.min(1, camera.aspect / 1.6);
+        sky.offset.x = (1 - sky.repeat.x) / 2;
+      }
       camera.updateProjectionMatrix();
       if (!initial && !active && !fly) {
         if (wide) move(...distant(), 51, 300);
