@@ -201,3 +201,35 @@ test("boats retain independent reservations and the original ferry slot", async 
     400,
   );
 });
+
+test("cinema boxes support pairs, mixed-level checkout and release", async () => {
+  const { seats, split } = layout(7);
+  const balcony = seats.filter((s) => s.deck);
+  assert.equal(balcony.length, 32);
+  assert.equal(new Set(balcony.map((s) => [s.x, s.y, s.z].join(","))).size, 32);
+  for (const deck of [1, 2]) {
+    const pair = adjacent(seats, split, 2, (s) => s.blocked, deck);
+    assert.equal(pair.length, 2);
+    assert.ok(pair.every((s) => s.deck === deck && s.r === pair[0].r));
+    assert.deepEqual(
+      adjacent(seats, split, 3, () => false, deck),
+      [],
+    );
+  }
+  const request = await browser(),
+    other = await browser();
+  const payload = booking(7);
+  payload.seats.push("B1L1", "B2R8");
+  const response = await request(payload);
+  assert.equal(response.status, 200);
+  const ticket = await response.json();
+  assert.equal(ticket.total, 280 + 430 * 2);
+  assert.deepEqual(ticket.seats, payload.seats);
+  const upper = { ...payload, seats: ["B2R8"] };
+  assert.equal((await other(upper)).status, 409);
+  assert.equal((await request({ ...payload, seats: ["B2R9"] })).status, 400);
+  await request({}, "tickets/" + ticket.id, "DELETE");
+  const released = await other(upper);
+  assert.equal(released.status, 200);
+  await other({}, "tickets/" + (await released.json()).id, "DELETE");
+});
