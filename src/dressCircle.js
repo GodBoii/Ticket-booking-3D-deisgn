@@ -1,3 +1,4 @@
+import { balconyLevels, boxCenter } from "./data.js";
 import * as T from "three";
 
 // A shared pleated panel, pivoted at each jamb so the fabric gathers at the wings.
@@ -106,14 +107,16 @@ export function dressCircle(v) {
   const gold = "#dd9f54",
     amber = "#ffbe65";
   for (const side of [-1, 1]) {
-    for (const y of [3.34, 5.86]) {
+    for (const [level, y] of balconyLevels.entries()) {
+      v.deck(level + 1);
       for (let bay = 0; bay < 6; bay++) {
-        const z = -8.5 + bay * 2.8;
-        box(side * 5.96, y, z, 0.68, 0.6, 2.8, "#421822");
-        box(side * 5.99, y + 1.5, z, 0.09, 2.39, 2.8, "#210d19");
+        const z = boxCenter(bay);
+        box(side * 5.75, y - 0.4, z, 1.18, 0.2, 2.8, "#421822");
+        box(side * 5.23, y, z, 0.14, 0.6, 2.8, "#421822");
+        box(side * 6.16, y + 1.5, z, 0.09, 2.39, 2.8, "#210d19");
         for (const offset of [-0.34, 0.34, 0.6]) {
           box(
-            side * 5.6,
+            side * 5.14,
             y + offset,
             z,
             0.17,
@@ -126,7 +129,7 @@ export function dressCircle(v) {
             metal,
           );
           box(
-            side * 5.51,
+            side * 5.05,
             y + offset,
             z,
             0.018,
@@ -142,7 +145,7 @@ export function dressCircle(v) {
         for (const shift of [-0.7, 0.7])
           part(
             plane,
-            side * 5.61,
+            side * 5.15,
             y,
             z + shift,
             1.39,
@@ -156,7 +159,7 @@ export function dressCircle(v) {
           );
         for (let i = -5; i <= 5; i++)
           cyl(
-            side * 5.61,
+            side * 5.15,
             y + 0.47,
             z + i * 0.25,
             0.035,
@@ -169,7 +172,7 @@ export function dressCircle(v) {
             metal,
           );
         cyl(
-          side * 5.77,
+          side * 5.99,
           y + 1.49,
           z - 1.4,
           0.17,
@@ -183,7 +186,7 @@ export function dressCircle(v) {
         );
         for (const dy of [0.47, 0.58, 2.32, 2.4])
           cyl(
-            side * 5.77,
+            side * 5.99,
             y + dy,
             z - 1.4,
             0.28,
@@ -196,7 +199,7 @@ export function dressCircle(v) {
             metal,
           );
         cyl(
-          side * 5.67,
+          side * 5.89,
           y + 1.58,
           z - 1.4,
           0.14,
@@ -210,7 +213,7 @@ export function dressCircle(v) {
         );
         part(
           plane,
-          side * 5.56,
+          side * 5.78,
           y + 1.58,
           z - 1.4,
           1.15,
@@ -224,6 +227,7 @@ export function dressCircle(v) {
         );
       }
     }
+    v.base();
     for (let i = 0; i < 4; i++) {
       const x = 5.77 + i * 0.1;
       cyl(side * x, 3.83, -10.29, 0.11, 7.58, 0.11, gold, 0, 0, 0, metal);
