@@ -8,6 +8,7 @@ import { airCabin, airSeat } from "./aircraft";
 import { stateCabin, stateSeat } from "./msrtc";
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
+import { dressCircle } from "./dressCircle";
 import { venue } from "./venue";
 export const vector = (...args) => new T.Vector3(...args);
 export function build(scene, type, model, refresh, recliner, vehicleModel) {
@@ -145,6 +146,7 @@ export function build(scene, type, model, refresh, recliner, vehicleModel) {
       }
     }
   }
+  const setCurtain = type === 7 ? dressCircle(view) : null;
   if (type <= 2 && !model.bed) {
     // Separate pools of light along the length of the passenger aisle.
     const length = model.local ? 7 : type === 1 ? 6 : type === 0 ? 5.3 : 4.1;
@@ -356,6 +358,7 @@ export function build(scene, type, model, refresh, recliner, vehicleModel) {
     roof,
     upper,
     pieces,
+    setCurtain,
     berthLights: view.berthLights,
     dispose() {
       const resources = new Set([
