@@ -133,6 +133,11 @@ export function airCabin(v, model, aircraft) {
     );
     base();
   });
+  v.bowl();
+  for (const end of [-1, 1]) {
+    cyl(0, 0.45, end * (len + 0.01), 3.93, 0.045, 3.93, "#c5cbd3", Math.PI / 2);
+  }
+  base();
   for (const side of [-1, 1]) {
     const x = side * 1.85;
     box(
