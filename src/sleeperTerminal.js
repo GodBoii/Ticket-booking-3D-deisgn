@@ -1,3 +1,4 @@
+import { fleetSigns, marathiStops } from "./msrtc";
 import * as T from "three";
 import { finish, surface, vehicleFinish } from "./finishes";
 import { palms } from "./india";
@@ -32,14 +33,18 @@ function panel(text, fg, bg, ratio) {
   return new T.MeshBasicMaterial({ map });
 }
 
-export function sleeperTerminal(scene, source, model, texture, maps) {
+export function busTerminal(scene, source, model, texture, maps) {
   const yard = new T.Group(),
     group = new T.Group();
   const vehicle = source.clone();
   group.add(vehicle);
   scene.add(group, yard);
-  const [city, destination] = trips[2][model.trip].toUpperCase().split(" → ");
-  const [native, arrival] = names[model.trip];
+  const [city, destination] = (model.service.routes ?? trips[2])[model.trip]
+    .toUpperCase()
+    .split(" → ");
+  const [native, arrival] = (model.publicBus ? marathiStops : names)[
+    model.trip
+  ];
   const concrete = surface("stone"),
     metal = surface("steel"),
     paint = surface("paint"),
@@ -73,75 +78,85 @@ export function sleeperTerminal(scene, source, model, texture, maps) {
     parent.add(panelMesh);
   }
   const side = Math.PI / 2;
-  sign(
-    group,
-    arrival + "   " + destination,
-    0,
-    1.951,
-    -7.489,
-    1.787,
-    0.242,
-    Math.PI,
-    amber,
-    "#0e1118",
-  );
-  sign(
-    group,
-    "KA 51 D 2937",
-    0,
-    -0.721,
-    -7.689,
-    0.549,
-    0.137,
-    Math.PI,
-    "#151617",
-    amber,
-  );
-  sign(
-    group,
-    "M A L A B A R",
-    0,
-    0.143,
-    -7.684,
-    1.315,
-    0.169,
-    Math.PI,
-    cream,
-    "#102134",
-  );
-  sign(group, "MALABAR TRAVELS", 0, 1.509, 7.4, 2.09, 0.316, 0);
-  sign(group, "KA 51 D 2937", 0, -0.639, 7.421, 0.532, 0.128, 0, ink, amber);
-  for (const s of [-1, 1]) {
+  if (model.publicBus) fleetSigns(group, sign, model, labels);
+  else {
     sign(
       group,
-      "M A L A B A R    T R A V E L S",
-      s * 1.363,
-      1.351,
+      arrival + "   " + destination,
       0,
-      5.234,
-      0.283,
-      s * side,
-      cream,
-      "#142f4b",
+      1.951,
+      -7.489,
+      1.787,
+      0.242,
+      Math.PI,
+      amber,
+      "#0e1118",
     );
     sign(
       group,
-      "A C    S L E E P E R",
-      s * 1.338,
-      -0.342,
-      -0.27,
-      2.42,
-      0.203,
-      s * side,
+      "KA 51 D 2937",
+      0,
+      -0.721,
+      -7.689,
+      0.549,
+      0.137,
+      Math.PI,
+      "#151617",
       amber,
-      "#122a49",
     );
+    sign(
+      group,
+      "M A L A B A R",
+      0,
+      0.143,
+      -7.684,
+      1.315,
+      0.169,
+      Math.PI,
+      cream,
+      "#102134",
+    );
+    sign(group, "MALABAR TRAVELS", 0, 1.509, 7.4, 2.09, 0.316, 0);
+    sign(group, "KA 51 D 2937", 0, -0.639, 7.421, 0.532, 0.128, 0, ink, amber);
+    for (const s of [-1, 1]) {
+      sign(
+        group,
+        "M A L A B A R    T R A V E L S",
+        s * 1.363,
+        1.351,
+        0,
+        5.234,
+        0.283,
+        s * side,
+        cream,
+        "#142f4b",
+      );
+      sign(
+        group,
+        "A C    S L E E P E R",
+        s * 1.338,
+        -0.342,
+        -0.27,
+        2.42,
+        0.203,
+        s * side,
+        amber,
+        "#122a49",
+      );
+    }
   }
   const glass = new Map();
   vehicle.traverse((o) => {
     if (!o.isMesh) return;
     if (!glass.has(o.material)) {
       const m = vehicleFinish(o.material.clone());
+      if (m.name === "coachPane") {
+        m.transparent = true;
+        m.opacity = 0.56;
+        m.depthWrite = false;
+        m.metalness = 0.34;
+        m.roughness = 0.125;
+      }
       if (m.name === "curtainGlass") {
         m.transparent = true;
         m.opacity = 0.37;
@@ -272,7 +287,11 @@ export function sleeperTerminal(scene, source, model, texture, maps) {
       block(-7.376, 0.603, z, 0.079, 1.196, 4.646, "#242932");
       sign(
         yard,
-        i === 0 ? "MALABAR   •   TICKETS" : "TEA   •   COFFEE   •   SNACKS",
+        i === 0
+          ? model.publicBus
+            ? "MSRTC   •   तिकीट खिडकी"
+            : "MALABAR   •   TICKETS"
+          : "TEA   •   COFFEE   •   SNACKS",
         -7.302,
         1.687,
         z,
@@ -349,7 +368,7 @@ export function sleeperTerminal(scene, source, model, texture, maps) {
     amber,
   );
   for (let i = 0; i < 3; i++) {
-    const hour = schedules[2][i];
+    const hour = (model.service.times ?? schedules[2])[i];
     sign(
       yard,
       hour + "    " + destination,
@@ -452,7 +471,9 @@ export function sleeperTerminal(scene, source, model, texture, maps) {
   );
   sign(
     yard,
-    "INTERCITY   •   DEPARTURES",
+    model.publicBus
+      ? "महाराष्ट्र राज्य मार्ग परिवहन महामंडळ    •    MSRTC"
+      : "INTERCITY   •   DEPARTURES",
     -3.778,
     3.578,
     -4.07,
@@ -535,7 +556,7 @@ export function sleeperTerminal(scene, source, model, texture, maps) {
   // Adjacent bays use the same cached geometry with alternate paint colours.
   const otherMaterials = [];
   for (const k of [1, 2]) {
-    const bus = source.clone();
+    const bus = model.publicBus ? vehicle.clone() : source.clone();
     bus.position.set(0.16, 0, k * 18.1);
     bus.traverse((o) => {
       if (!o.isMesh) return;
@@ -546,6 +567,17 @@ export function sleeperTerminal(scene, source, model, texture, maps) {
         otherMaterials.push(m);
       }
     });
+    if (model.publicBus) {
+      bus.updateMatrixWorld();
+      const decals = new T.Group();
+      fleetSigns(decals, sign, model, labels);
+      yard.add(
+        ...decals.children.slice().map((o) => {
+          o.position.add(bus.position);
+          return o;
+        }),
+      );
+    }
     yard.add(bus);
   }
   for (const [mat, items] of batches) {
@@ -600,7 +632,15 @@ export function sleeperTerminal(scene, source, model, texture, maps) {
         renderer.shadowMap.needsUpdate = true;
       }
       for (const m of glass.values())
-        if (["curtainGlass", "screen", "chrome"].includes(m.name)) {
+        if (
+          [
+            "curtainGlass",
+            "screen",
+            "chrome",
+            "coachPane",
+            "fleetGlass",
+          ].includes(m.name)
+        ) {
           m.envMap = probe.texture;
           m.envMapIntensity = m.name === "screen" ? 1.28 : 0.82;
           m.needsUpdate = true;
