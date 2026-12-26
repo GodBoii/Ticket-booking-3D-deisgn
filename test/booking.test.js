@@ -1,0 +1,144 @@
+import { test, before, after } from "node:test";
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { once } from "node:events";
+import {
+  adjacent,
+  day,
+  layout,
+  schedules,
+  slotKey,
+  types,
+} from "../src/data.js";
+let server, url;
+before(async () => {
+  server = spawn(process.execPath, ["server.js"], {
+    env: { ...process.env, DB_PATH: ":memory:", PORT: "0" },
+    stdio: ["ignore", "pipe", "inherit"],
+  });
+  url =
+    String((await once(server.stdout, "data"))[0])
+      .trim()
+      .split(" ")
+      .pop() + "/api/";
+});
+after(() => server.kill());
+async function browser() {
+  const cookie = (await fetch(url + "tickets")).headers
+    .get("set-cookie")
+    .split(";")[0];
+  return (payload, path = "tickets", method = payload ? "POST" : "GET") =>
+    fetch(url + path, {
+      method,
+      headers: { cookie, "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+}
+const booking = (type) => ({
+  type,
+  name: "Tester",
+  trip: 0,
+  date: day(1),
+  time: schedules[type][0],
+  seats: [layout(type).seats.find((s) => !s.blocked).id],
+});
+test("all eight categories, adjacent seats, totals and release", async () => {
+  const request = await browser();
+  for (let t = 0; t < types.length; t++) {
+    const { seats, split } = layout(t);
+    assert.equal(new Set(seats.map((s) => s.id)).size, seats.length);
+    const group = adjacent(seats, split, 2, (s) => s.blocked, 0);
+    assert.equal(group.length, 2);
+    assert.equal(group[0].r, group[1].r);
+    assert.notEqual(group[1].c, split);
+    const payload = { ...booking(t), seats: group.map((s) => s.id), total: 1 };
+    if (t === 7) payload.snacks = [2, 1];
+    const r = await request(payload);
+    assert.equal(r.status, 200);
+    const ticket = await r.json();
+    assert.equal(
+      ticket.total,
+      group[0].price + group[1].price + (t === 7 ? 470 : 0),
+    );
+    assert.deepEqual(
+      await (await request({}, "tickets/" + ticket.id, "DELETE")).json(),
+      { cancelled: true },
+    );
+    assert.deepEqual(
+      await (
+        await request(
+          undefined,
+          "seats?slot=" + encodeURIComponent(slotKey(payload)),
+        )
+      ).json(),
+      [],
+    );
+  }
+});
+test("concurrent checkout, rollback and per-browser cancellation", async () => {
+  const a = await browser(),
+    b = await browser();
+  const p = booking(0);
+  const results = await Promise.all([a(p), b(p)]);
+  assert.deepEqual(results.map((r) => r.status).sort(), [200, 409]);
+  const ok = results.findIndex((r) => r.ok);
+  const owner = [a, b][ok],
+    other = [b, a][ok];
+  const ticket = await results[ok].json();
+  assert.deepEqual(await (await other()).json(), []);
+  assert.equal((await owner().then((r) => r.json()))[0].id, ticket.id);
+  assert.equal(
+    (await other({}, "tickets/" + ticket.id, "DELETE").then((r) => r.json()))
+      .cancelled,
+    false,
+  );
+  assert.equal((await other({ ...p, seats: ["1B", "1A"] })).status, 409);
+  assert.equal((await other({ ...p, seats: ["1B"] })).status, 200);
+});
+test("same number in different stands has independent availability", async () => {
+  const request = await browser();
+  for (let section = 0; section < 4; section++) {
+    const p = { ...booking(4), section, seats: ["A1"] };
+    assert.equal((await request(p)).status, 200);
+    assert.equal((await request(p)).status, 409);
+  }
+});
+test("invalid orders are rejected", async () => {
+  const request = await browser();
+  for (const invalid of [
+    { date: day(-1) },
+    { date: day(91) },
+    { name: "  " },
+    { time: "01:50" },
+    { type: 99 },
+    { section: 1 },
+    { seats: [] },
+    { seats: ["1A", "1A"] },
+    { seats: ["99Z"] },
+    { seats: ["1A", "1B", "1C", "1D", "1E", "1F", "2A"] },
+    { snacks: [1, 0] },
+    { type: 7, snacks: [-1, 0], time: "11:00" },
+    { seats: [layout(0).seats.find((s) => s.blocked).id] },
+  ]) {
+    assert.equal((await request({ ...booking(0), ...invalid })).status, 400);
+  }
+});
+test("local train and state bus have independent schedules and layouts", async () => {
+  const request = await browser();
+  for (const [type, time, price, size] of [
+    [1, "06:20", 20, 60],
+    [2, "06:30", 190, 55],
+  ]) {
+    const model = layout(type, 0, 1);
+    assert.equal(model.seats.length, size);
+    const p = {
+      ...booking(type),
+      section: 1,
+      seats: [model.seats.find((s) => !s.blocked).id],
+    };
+    assert.equal((await request(p)).status, 400);
+    const r = await request({ ...p, time });
+    assert.equal(r.status, 200);
+    assert.equal((await r.json()).total, price);
+  }
+});
