@@ -145,6 +145,27 @@ export function build(scene, type, model, refresh, recliner, vehicleModel) {
       }
     }
   }
+  if (type <= 2 && !model.bed) {
+    // Separate pools of light along the length of the passenger aisle.
+    const length = model.local ? 7 : type === 1 ? 6 : type === 0 ? 5.3 : 4.1;
+    for (let j = -2; j <= 2; j++) {
+      const lamp = new T.SpotLight(
+        type === 0 ? 0xffd8b6 : 0xfff4da,
+        type === 0 ? 3.4 : 4.75,
+        4.1,
+        1.17,
+        0.88,
+        2,
+      );
+      lamp.position.set(
+        0,
+        type === 0 ? 2.125 : type === 1 ? 2.24 : 2.05,
+        (j * length) / 2,
+      );
+      lamp.target.position.set(0, 0.35, (j * length) / 2);
+      roof.add(lamp, lamp.target);
+    }
+  }
   const shadow = canvas(64, 64, (c) => {
     const grad = c.createRadialGradient(32, 32, 1, 32, 32, 32);
     grad.addColorStop(0, "rgba(0,0,0,.83)");
