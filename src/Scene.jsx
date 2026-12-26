@@ -58,13 +58,18 @@ function World(props) {
     renderer.shadowMap.autoUpdate = false;
     const scene = new T.Scene(),
       camera = new T.PerspectiveCamera(48, 1, 0.028, 1000);
-    const gen = new T.PMREMGenerator(renderer),
-      room = new RoomEnvironment();
-    const env = gen.fromScene(room, 0.04);
-    scene.environment = env.texture;
+    const outdoor = t === 3 || t === 4;
+    let env;
+    if (!outdoor) {
+      const gen = new T.PMREMGenerator(renderer),
+        room = new RoomEnvironment();
+      env = gen.fromScene(room, 0.04);
+      scene.environment = env.texture;
+
+      gen.dispose();
+      room.dispose();
+    }
     scene.environmentIntensity = t < 4 ? 0.65 : t >= 6 ? 0.21 : 0.36;
-    gen.dispose();
-    room.dispose();
     const hemis = new T.HemisphereLight(
       0xfffaff,
       0x939bb7,
@@ -89,6 +94,35 @@ function World(props) {
     sun.shadow.normalBias = 0.014;
     sun.shadow.bias = -0.00018;
     scene.add(sun);
+    if (t === 4) {
+      // Cover the entire bowl, including the cantilevered roof casting onto the pitch.
+      sun.target.position.set(0, 0, -model.distance);
+      scene.add(sun.target);
+      sun.position.copy(sun.target.position).add(vector(88, 76, 47));
+      Object.assign(sun.shadow.camera, {
+        left: -102,
+        right: 102,
+        top: 94,
+        bottom: -94,
+        far: 265,
+      });
+      sun.shadow.camera.updateProjectionMatrix();
+      sun.shadow.normalBias = 0.048;
+      sun.shadow.radius = 1.4;
+      sun.intensity = 2.48;
+      hemis.intensity = 0.61;
+      hemis.color.set(0xbdd5ff);
+    }
+    if (t === 5 || t === 7) {
+      const cinema = t === 7;
+      scene.environmentIntensity = cinema ? 0.067 : 0.15;
+      hemis.intensity = cinema ? 0.14 : 0.42;
+      hemis.color.set(cinema ? 0xffcba6 : 0xc2d6f9);
+      sun.color.set(cinema ? 0xffc193 : 0xfff6ed);
+      sun.position.set(3, cinema ? 6 : 9, cinema ? 4 : -2);
+      sun.intensity = cinema ? 0.43 : 0.87;
+      sun.shadow.radius = 3.2;
+    }
     const controls = new OrbitControls(camera, canvas);
     controls.minDistance = 2;
     controls.maxDistance = 65;
@@ -190,6 +224,15 @@ function World(props) {
           : value
             ? 0.46
             : 0.65;
+      if (t === 3) {
+        sun.position.set(14, 8, 6);
+        sun.color.set(0xffe4b8);
+        sun.intensity = value ? 2.47 : 1.97;
+        hemis.color.set(0xb9d7ff);
+        hemis.intensity = value ? 0.46 : 0.59;
+        scene.environmentIntensity = value ? 0.93 : 0.7;
+        scene.fog = new T.FogExp2(0xbecfdb, 0.004);
+      }
       if (model.publicBus) {
         sun.intensity = value ? 1.16 : 0.74;
         scene.environmentIntensity = value ? 0.39 : 0.51;
@@ -276,14 +319,44 @@ function World(props) {
       ];
     }
     const sky = new T.TextureLoader().load(
-      rail || model.publicBus || t === 3 || t === 4
-        ? "/sky.png"
-        : model.service
-          ? "/landscape.png"
-          : "/views.png",
-      schedule,
+      outdoor
+        ? "/materials/bell_park_pier.webp"
+        : rail || model.publicBus
+          ? "/sky.png"
+          : model.service
+            ? "/landscape.png"
+            : "/views.png",
+      (texture) => {
+        if (disposed) return;
+        if (outdoor) {
+          // Keep the full panorama for the horizon. Blurred reflections need
+          // fewer samples and a smaller prefiltered environment on the GPU.
+          const image = document.createElement("canvas");
+          image.width = lowMemory ? 512 : 1024;
+          image.height = image.width / 2;
+          image
+            .getContext("2d")
+            .drawImage(texture.image, 0, 0, image.width, image.height);
+          env = new T.CanvasTexture(image);
+          env.mapping = T.EquirectangularReflectionMapping;
+          env.colorSpace = T.SRGBColorSpace;
+          scene.environment = env;
+          if (lowMemory) {
+            texture.image = image;
+            texture.needsUpdate = true;
+          }
+        }
+        schedule();
+      },
     );
     sky.colorSpace = T.SRGBColorSpace;
+    if (outdoor) {
+      sky.mapping = T.EquirectangularReflectionMapping;
+
+      scene.backgroundRotation.y = scene.environmentRotation.y =
+        t === 3 ? -0.46 : 1.38;
+      scene.backgroundIntensity = 1.07;
+    }
     const idx = model.service?.landscape ?? (t < 4 ? t : 0);
     sky.repeat.set(0.496, 0.494);
     sky.offset.set((idx % 2) * 0.5 + 0.002, idx >= 2 ? 0.003 : 0.503);
@@ -511,7 +584,7 @@ function World(props) {
       canvas.style.width = "100%";
       canvas.style.height = "100%";
       camera.aspect = w / h;
-      if (rail || model.publicBus || t === 3 || t === 4) {
+      if (rail || model.publicBus) {
         sky.repeat.x = Math.min(1, camera.aspect / 1.6);
         sky.offset.x = (1 - sky.repeat.x) / 2;
       }
@@ -749,7 +822,7 @@ function World(props) {
       fleet?.dispose();
       sun.shadow.dispose();
       sky.dispose();
-      env.dispose();
+      env?.dispose();
       lighting?.dispose();
       renderer.dispose();
       cam.current = null;
