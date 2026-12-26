@@ -127,7 +127,7 @@ function World(props) {
       : null;
     const lowMemory = navigator.deviceMemory <= 4;
     const lighting =
-      t < 3 && !lowMemory ? contactLighting(renderer, camera) : null;
+      t !== 6 && !lowMemory ? contactLighting(renderer, camera) : null;
     function renderView() {
       if (!lowMemory) fleet?.reflect?.(renderer);
       if (lighting && canvas.width * canvas.height <= 3200000)
@@ -150,7 +150,10 @@ function World(props) {
       if (!fleet) return;
       container.visible = !value;
       fleet.group.visible = value;
-      if (fleet.yard) fleet.yard.visible = value;
+      if (fleet.yard) {
+        fleet.yard.visible = value;
+        if (t === 3) fleet.yard.position.y = value ? 0 : -1.04;
+      }
       sun.position.set(...(value ? [10, 12, -10] : [-6, 11, -5]));
       sun.intensity = rail
         ? value
@@ -203,15 +206,21 @@ function World(props) {
         36,
         model.local ? 13.85 : 16.7,
         model.publicBus ? 13 : 15,
-        26,
+        [24, 19, 17][model.section] ?? 24,
         160,
         74,
         83,
-        25,
+        29,
       ][t] *
       Math.max(
-        model.section % 2 ? 1.28 : 1,
-        (t === 0 && camera.aspect < 1 ? 1.52 : 1.25) / camera.aspect,
+        t !== 3 && model.section % 2 ? 1.28 : 1,
+        (t === 3
+          ? 1.03
+          : t === 7
+            ? 0.74
+            : t === 0 && camera.aspect < 1
+              ? 1.52
+              : 1.25) / camera.aspect,
       );
     function distant() {
       if (model.publicBus) {
@@ -249,25 +258,25 @@ function World(props) {
         t < 4
           ? vector(
               0,
-              t === 3 ? 1.57 : 0.66,
+              t === 3 ? (model.section ? 1.3 : 2.2) : 0.66,
               model.local ? -6.53 : rail ? -8.07 : 0,
             )
-          : vector(0, 0, t === 7 ? -2 : -model.distance);
+          : vector(0, 0, t === 7 ? -2.7 : -model.distance);
       const dir =
         t === 0
           ? vector(0.82, 0.258, -0.7)
           : rail
             ? vector(0.681, 0.156, -1.16)
             : t < 4
-              ? vector(0.84, t === 3 ? 0.29 : 0.195, -0.91)
-              : vector(0.018, 1, t === 6 ? 0.65 : 0.24);
+              ? vector(0.84, t === 3 ? 0.21 : 0.195, -0.91)
+              : vector(0.018, 1, t === 6 ? 0.65 : t === 7 ? 0.54 : 0.24);
       return [
         target.clone().add(dir.normalize().multiplyScalar(range())),
         target,
       ];
     }
     const sky = new T.TextureLoader().load(
-      rail || model.publicBus
+      rail || model.publicBus || t === 3 || t === 4
         ? "/sky.png"
         : model.service
           ? "/landscape.png"
@@ -278,7 +287,7 @@ function World(props) {
     const idx = model.service?.landscape ?? (t < 4 ? t : 0);
     sky.repeat.set(0.496, 0.494);
     sky.offset.set((idx % 2) * 0.5 + 0.002, idx >= 2 ? 0.003 : 0.503);
-    if (rail || model.publicBus) {
+    if (rail || model.publicBus || t === 3 || t === 4) {
       sky.repeat.set(1, 1);
       sky.offset.set(0, 0);
     }
@@ -397,6 +406,14 @@ function World(props) {
               [0, 0, 0, 0, -model.distance, -model.distance, -22, -11][t],
             );
 
+      if (t === 3) {
+        eye.y = 1.26;
+        aim = vector(
+          s.x - Math.sign(s.x) * (s.side === "Aisle" ? 0.59 : 0.27),
+          1.21,
+          s.z - 1,
+        );
+      }
       if (rail && !model.local && s.side === "Aisle")
         aim = vector(
           s.x - Math.sign(s.x) * 0.72,
@@ -494,7 +511,7 @@ function World(props) {
       canvas.style.width = "100%";
       canvas.style.height = "100%";
       camera.aspect = w / h;
-      if (rail || model.publicBus) {
+      if (rail || model.publicBus || t === 3 || t === 4) {
         sky.repeat.x = Math.min(1, camera.aspect / 1.6);
         sky.offset.x = (1 - sky.repeat.x) / 2;
       }
