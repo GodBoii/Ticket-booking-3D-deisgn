@@ -1,7 +1,14 @@
 import express from "express";
 import { DatabaseSync } from "node:sqlite";
 import { randomUUID } from "node:crypto";
-import { layout, valid, slotKey, extrasTotal } from "./src/data.js";
+import {
+  layout,
+  valid,
+  slotKey,
+  extrasTotal,
+  venueLabel,
+  routesFor,
+} from "./src/data.js";
 const db = new DatabaseSync(process.env.DB_PATH || "reservations.sqlite");
 db.exec(
   "CREATE TABLE IF NOT EXISTS tickets(id TEXT PRIMARY KEY,owner TEXT,data TEXT);CREATE TABLE IF NOT EXISTS seats(slot TEXT, seat TEXT, ticket TEXT REFERENCES tickets(id) ON DELETE CASCADE,PRIMARY KEY(slot,seat))",
@@ -82,6 +89,9 @@ app.post("/api/tickets", (req, res) => {
   const id = randomUUID(),
     ticket = {
       ...slot,
+      ...(type === 2 && section > 0
+        ? { operator: venueLabel(slot), route: routesFor(slot)[trip] }
+        : {}),
       id,
       name: name.trim(),
       seats,
