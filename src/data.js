@@ -72,18 +72,82 @@ export const services = {
       model: "coach",
       landscape: 3,
     },
-    {
+    ...[
+      [
+        "lal-pari",
+        "Lal Pari",
+        "Classic non-AC",
+        "Ordinary",
+        5,
+        [190, 160, 105],
+        "#733e2a",
+      ],
+      [
+        "parivartan",
+        "Parivartan",
+        "Non-AC",
+        "Non-AC",
+        4,
+        [230, 195, 125],
+        "#315f75",
+      ],
+      [
+        "shivshahi",
+        "Shivshahi",
+        "AC",
+        "AC seater",
+        4,
+        [345, 295, 210],
+        "#8a3042",
+      ],
+      [
+        "shivneri",
+        "Shivneri",
+        "Premium AC",
+        "Premium AC",
+        4,
+        [540, 480, 335],
+        "#1b5283",
+      ],
+      [
+        "electric",
+        "Electric",
+        "Electric AC",
+        "Electric AC",
+        4,
+        [420, 360, 245],
+        "#255295",
+      ],
+    ].map(([model, title, category, tier, cols, prices, colour]) => ({
       name: "Government bus",
-      title: "Karnataka Sarige",
-      description: "State transport · Non-AC seater",
-      image: 2,
-      model: "sarige",
-      landscape: 2,
-      routes: ["Bengaluru → Mysuru", "Mysuru → Hassan", "Bengaluru → Tumakuru"],
+      model,
+      title,
+      category,
+      tier,
+      cols,
+      prices,
+      colour,
+      description: category + " · 2+" + (cols - 2) + " seating",
+      routes: ["Mumbai → Pune", "Pune → Nashik", "Pune → Satara"],
       times: ["06:30", "09:15", "12:30", "16:45", "19:20"],
-    },
+    })),
   ],
 };
+// Older tickets predate the MSRTC fleet and stored only a route index.
+export function ticketDetails(ticket) {
+  if (ticket.type === 2 && ticket.section === 1 && !ticket.operator) {
+    return {
+      operator: "Karnataka Sarige",
+      route: ["Bengaluru → Mysuru", "Mysuru → Hassan", "Bengaluru → Tumakuru"][
+        ticket.trip
+      ],
+    };
+  }
+  return {
+    operator: ticket.operator ?? venueLabel(ticket),
+    route: ticket.route ?? routesFor(ticket)[ticket.trip],
+  };
+}
 export const serviceFor = ({ type, section = 0 }) => services[type]?.[section];
 export const routesFor = (slot) => serviceFor(slot)?.routes || trips[slot.type];
 export const timesFor = (slot) =>
@@ -92,16 +156,23 @@ export const stands = ["South", "East", "North", "West"];
 export const isArena = (t) => t === 4 || t === 5;
 export function venueLabel({ type, section = 0 }) {
   return (
-    (section === 1 && services[type] ? services[type][1].title : places[type]) +
+    (type === 2 && section > 0
+      ? "MSRTC · " + services[2][section].title
+      : section === 1 && services[type]
+        ? services[type][1].title
+        : places[type]) +
     (isArena(type) ? " · " + stands[section] + " stand" : "")
   );
 }
 export const slotKey = ({ type, trip, date, time, section = 0 }) =>
-  [type, trip, date, time].join("/") + (section ? "/" + section : "");
+  [type, trip, date, time].join("/") +
+  (section ? "/" + (type === 2 ? services[2][section].model : section) : "");
 export function valid({ type, trip, date, time, section = 0 }) {
   return (
     (section === 0 ||
-      (section === 1 && !!services[type]) ||
+      (Number.isInteger(section) &&
+        section > 0 &&
+        !!services[type]?.[section]) ||
       (isArena(type) &&
         Number.isInteger(section) &&
         section >= 1 &&
@@ -119,8 +190,13 @@ export function valid({ type, trip, date, time, section = 0 }) {
 }
 export function layout(t, trip = 0, section = 0) {
   const local = t === 1 && section === 1,
-    publicBus = t === 2 && section === 1;
-  const cols = local ? 6 : publicBus ? 5 : [6, 4, 3, 6, 16, 14, 14, 10][t],
+    publicBus = t === 2 && section > 0;
+  const service = serviceFor({ type: t, section });
+  const cols = local
+      ? 6
+      : publicBus
+        ? service.cols
+        : [6, 4, 3, 6, 16, 14, 14, 10][t],
     rows = local ? 10 : publicBus ? 11 : [14, 12, 6, 10, 10, 9, 10, 8][t];
   const sports = t >= 4,
     bed = t === 2 && !publicBus,
@@ -144,7 +220,7 @@ export function layout(t, trip = 0, section = 0) {
         const tier = local
           ? "Second class"
           : publicBus
-            ? "Ordinary"
+            ? service.tier
             : bed
               ? deck
                 ? "Upper berth"
@@ -173,7 +249,7 @@ export function layout(t, trip = 0, section = 0) {
         const price = local
           ? [20, 15, 15][trip]
           : publicBus
-            ? [190, 160, 105][trip]
+            ? service.prices[trip]
             : Math.round(
                 ([4250, 650, 950, 390, 1200, 900, 1800, 280][t] *
                   (premium ? 1.55 : 1) *
@@ -193,16 +269,22 @@ export function layout(t, trip = 0, section = 0) {
                   ? 0.28
                   : 0.35);
         const dx = publicBus
-            ? 0.49
+            ? cols === 5
+              ? 0.399
+              : 0.478
             : local
               ? 0.447
               : [0.513, 0.62, 0.76, 0.67, 0.72, 0.72, 0.74, 0.96][t],
           dz = publicBus
-            ? 0.934
+            ? 0.814
             : [0.87, 1.22, 1.98, 1.12, 1, 1, 1.06, 1.42][t];
-        const x = bed
-          ? [-0.908, 0.286, 0.893][c]
-          : (c - (cols - 1) / 2) * dx + gap;
+        const x = publicBus
+          ? c < 2
+            ? -1.164 + (c + 0.5) * dx
+            : 1.164 - (cols - c - 0.5) * dx
+          : bed
+            ? [-0.908, 0.286, 0.893][c]
+            : (c - (cols - 1) / 2) * dx + gap;
         const y = sports ? r * (t === 7 ? 0.29 : 0.42) : deck * 1.15;
         const z = local
           ? [-6.23, -3.5, 0, 3.5, 6.23][Math.floor(r / 2)] +
@@ -253,7 +335,7 @@ export function layout(t, trip = 0, section = 0) {
     publicBus,
     bed,
     trip,
-    service: serviceFor({ type: t, section }),
+    service,
   };
 }
 export const money = (n) => "₹" + n.toLocaleString("en-IN");
