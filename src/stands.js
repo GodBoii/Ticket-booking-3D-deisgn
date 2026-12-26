@@ -1,9 +1,11 @@
+import { spectators } from "./spectators";
 import * as T from "three";
 // Each side runs around one quarter of a rounded rectangle. Straight sections
 // keep the booked seats aligned with the field, including the end stands.
 export function stands(v, football, distance, a, b, section, concrete, ribbon) {
   const { box, metal, glow, canvas } = v;
   const standSurfaces = [];
+  const placeFan = spectators(v, football);
   const apronLight = canvas(96, 96, (c) => {
     const g = c.createRadialGradient(48, 48, 0, 48, 48, 48);
     g.addColorStop(0, "rgba(255,179,83,.55)");
@@ -151,6 +153,17 @@ export function stands(v, football, distance, a, b, section, concrete, ribbon) {
             segment(p, r, y + 0.92, 0.05, 0.05, 0.8, steel, metal);
           }
           continue;
+        }
+        if (!near || Math.abs(p) > 8.2 || row >= 14) {
+          const angle =
+            baseAngle + (Math.sign(p) * Math.max(0, Math.abs(p) - span)) / r;
+          const edge = Math.max(-span, Math.min(p, span));
+          const x = (along ? edge * sign : depth * sign) + Math.sin(angle) * r;
+          const z =
+            (along ? depth * sign : -edge * sign) +
+            Math.cos(angle) * r -
+            distance;
+          placeFan(x, y, z, angle, side * 100000 + row * 547 + i);
         }
         const col = colours[Math.abs((i * 5 + row * 3 + row * i) % 19) % 4];
         segment(p, r, y + 0.296, 0.52, 0.117, 0.49, col, shell, -0.056);
