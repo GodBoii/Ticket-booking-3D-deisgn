@@ -171,3 +171,33 @@ test("MSRTC buses keep independent inventory and historical ticket details", asy
     route: "Bengaluru → Mysuru",
   });
 });
+
+test("boats retain independent reservations and the original ferry slot", async () => {
+  const request = await browser();
+  const base = { ...booking(3), date: day(6) };
+  assert.equal(slotKey(base), slotKey({ ...base, section: 0 }));
+  const boats = [0, 1, 2].map((section) => layout(3, 0, section));
+  assert.deepEqual(
+    boats.map((m) => m.seats.length),
+    [60, 48, 32],
+  );
+  const common = boats[2].seats.find((s) =>
+    boats.every((m) => m.seats.some((q) => q.id === s.id && !q.blocked)),
+  );
+  for (const { section, seats } of boats) {
+    const payload = { ...base, section, seats: [common.id] };
+    const response = await request(payload);
+    assert.equal(response.status, 200);
+    const ticket = await response.json();
+    assert.equal(ticket.total, seats.find((s) => s.id === common.id).price);
+    assert.ok(
+      ticketDetails(ticket).operator.includes(services[3][section].title),
+    );
+    assert.equal((await request(payload)).status, 409);
+  }
+  assert.equal((await request({ ...base, section: 3 })).status, 400);
+  assert.equal(
+    (await request({ ...base, section: 2, seats: ["9F"] })).status,
+    400,
+  );
+});
