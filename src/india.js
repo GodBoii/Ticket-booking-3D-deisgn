@@ -1,7 +1,6 @@
 import * as T from "three";
 const signs = {
   sarige: ["ಮೈಸೂರು   MYSURU", "ಹಾಸನ   HASSAN", "ತುಮಕೂರು   TUMAKURU"],
-  coach: ["ಗೋವಾ   GOA", "ಬೆಂಗಳೂರು   BENGALURU", "ಮುಂಬೈ   MUMBAI"],
 };
 export function lettering(text, ink, paint) {
   const canvas = document.createElement("canvas");
@@ -58,19 +57,6 @@ export function applySigns(group, model, maps) {
       gold,
       black,
     );
-  } else if (code === "coach") {
-    board(label, 0, 1.989, -6.887, 1.61, 0.241, Math.PI, black, gold);
-    board(
-      "KA 51   D 2937",
-      0,
-      -0.55,
-      -6.905,
-      0.42,
-      0.118,
-      Math.PI,
-      gold,
-      black,
-    );
   }
   for (const k of [-1, 1]) {
     const side = (k * Math.PI) / 2;
@@ -85,18 +71,6 @@ export function applySigns(group, model, maps) {
         side,
         "#c2c8d0",
         "#103578",
-      );
-    if (code === "coach")
-      board(
-        "M A L A B A R    T R A V E L S",
-        k * 1.41,
-        1.531,
-        -0.24,
-        6.22,
-        0.43,
-        side,
-        "#101c32",
-        "#ffe1a5",
       );
   }
 }
@@ -314,20 +288,7 @@ export function busSeat(v, s) {
   curve(x, 0.442, z, 0.482, 0.123, 0.458, shade, 0, 0, 0, satin, s);
   curve(x, 0.714, z + 0.197, 0.485, 0.578, 0.093, shade, 0.067, 0, 0, satin, s);
   cyl(x, 1.039, z + 0.208, 0.033, 0.478, 0.033, edge, 0, 0, Math.PI / 2, metal);
-  curve(
-    x,
-    0.897,
-    z + 0.133,
-    0.43,
-    0.127,
-    0.061,
-    "#477ea7",
-    0,
-    0,
-    0,
-    satin,
-    s,
-  );
+  curve(x, 0.897, z + 0.133, 0.43, 0.127, 0.061, "#477ea7", 0, 0, 0, satin, s);
 }
 
 export function palms(group, groundY) {
