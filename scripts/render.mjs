@@ -1,3 +1,4 @@
+import { services } from "../src/data.js";
 // Export the actual WebGL view at 1600 x 1000 without the interface.
 import { chromium } from "playwright";
 import { mkdir } from "node:fs/promises";
@@ -35,11 +36,15 @@ try {
     [0, 0, "a320"],
     [1, 0, "express"],
     [1, 1, "mumbai-local"],
-    [2, 1, "karnataka-sarige"],
+    ...services[2].slice(1).map(({ model }, i) => [2, i + 1, model]),
     [2, 0, "private-sleeper"],
   ]) {
     await p.locator(".card").nth(type).click();
-    if (type !== 0) await p.locator(".services button").nth(i).click();
+    if (type === 2 && i > 0) {
+      const title = services[2][i].title;
+      await click("Show " + title);
+      await p.locator(".fleetSelect", { hasText: title }).click();
+    } else if (type !== 0) await p.locator(".services button").nth(i).click();
     const canvas = p.locator("canvas[aria-label]");
     await canvas.waitFor();
     const result = await canvas.evaluate((c) => {
@@ -80,7 +85,7 @@ try {
         ["6D", "reverse"],
         ["6F", "track"],
       ],
-      "karnataka-sarige": [["6C", "interior"]],
+
       "private-sleeper": [
         ["L3A", "interior"],
         ["L3B", "aisle"],
@@ -89,7 +94,7 @@ try {
         ["U3B", "double"],
       ],
     };
-    for (const [choice, suffix] of previews[name]) {
+    for (const [choice, suffix] of previews[name] ?? [["6B", "interior"]]) {
       if (name === "private-sleeper" && choice === "U3A") {
         await click("Back to overview");
         await click("Upper");
