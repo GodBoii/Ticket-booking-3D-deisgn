@@ -95,6 +95,7 @@ export function venue(v, t, model) {
     }
   }
   if (!concert) {
+    if (cinema) top();
     const back = model.seats.at(-1),
       edge = back.z + pitch * 0.5;
     const rail = cinema ? "#aa7b48" : "#acb8c0";
@@ -146,6 +147,7 @@ export function venue(v, t, model) {
     }
     for (let j = 0; j <= back.y; j += 0.48)
       box(0, j - 0.24, edge + 0.018, width, 0.021, 0.031, steel);
+    if (cinema) base();
   }
   if (cinema || concert) {
     const festival = concert
