@@ -1,3 +1,4 @@
+import { scanned } from "./scans";
 import { marineCabin, marineSeat } from "./marineCabin";
 import { sleeperCabin, berth } from "./sleeper";
 import { localCabin, localSeat } from "./localCabin";
@@ -92,9 +93,19 @@ export function build(scene, type, model, refresh, recliner, vehicleModel) {
     c.fillStyle = "white";
     c.font = "bold 74px Arial";
     c.textAlign = "center";
-    c.fillText("S E A T L Y    /    3 D", 512, 91);
+    c.fillText(
+      type === 4
+        ? "C R E S C E N T"
+        : type === 5
+          ? "F A L C O N S"
+          : "S E A T L Y    /    3 D",
+      512,
+      91,
+    );
   });
   const view = {
+    scan: (name, alongZ) => scanned(name, refresh, textures, alongZ),
+    bowlGroup: bowl,
     box,
     curve,
     cyl,
@@ -158,6 +169,85 @@ export function build(scene, type, model, refresh, recliner, vehicleModel) {
       plates.set(s.c, plate);
     }
     const cinema = type === 7;
+    if (cinema) {
+      const { x, y, z } = s;
+      // Welt around the back pad and a brushed bezel enclosing the controls.
+      for (const k of [-1, 1]) {
+        curve(
+          x + k * 0.231,
+          y + 0.895,
+          z + 0.374,
+          0.012,
+          0.35,
+          0.016,
+          "#53121b",
+          0.152,
+        );
+        curve(
+          x + k * 0.209,
+          y + 0.884,
+          z + 0.39,
+          0.01,
+          0.243,
+          0.013,
+          "#8d765e",
+          0.152,
+          0,
+          0,
+          metal,
+        );
+        cyl(
+          x + k * 0.148,
+          y + 0.647,
+          z + 0.367,
+          0.032,
+          0.012,
+          0.032,
+          "#9c8668",
+          Math.PI / 2,
+          0,
+          0,
+          metal,
+        );
+        box(
+          x + k * 0.148,
+          y + 0.647,
+          z + 0.375,
+          0.012,
+          0.003,
+          0.003,
+          "#ffe0a5",
+          0,
+          0,
+          0,
+          glow,
+        );
+      }
+      for (let j = -10; j <= 10; j++)
+        box(
+          x + j * 0.021,
+          y + 1.078,
+          z + 0.382,
+          0.012,
+          0.002,
+          0.004,
+          "#c47666",
+        );
+      curve(x, y + 1.055, z + 0.382, 0.43, 0.009, 0.013, "#46101b");
+      curve(
+        x,
+        y + 0.785,
+        z + 0.38,
+        0.38,
+        0.025,
+        0.023,
+        "#51483c",
+        0.152,
+        0,
+        0,
+        metal,
+      );
+    }
     box(
       s.x,
       s.y + (cinema ? 0.646 : 0.87),
@@ -204,7 +294,9 @@ export function build(scene, type, model, refresh, recliner, vehicleModel) {
         const fabric = o.material.name === "upholstery";
         const key = "seat" + o.material.id;
         if (!materials[key])
-          materials[key] = fabric ? surface("fabric") : o.material.clone();
+          materials[key] = fabric
+            ? view.scan("leather_red_02_rough")
+            : o.material.clone();
         const keyG = "piece" + o.geometry.id;
         if (!geometry[keyG])
           geometry[keyG] = o.geometry.clone().applyMatrix4(o.matrixWorld);
@@ -261,7 +353,7 @@ export function build(scene, type, model, refresh, recliner, vehicleModel) {
           resources.add(o.material);
           if (o.material.map) resources.add(o.material.map);
         }
-        if (o.isInstancedMesh) resources.add(o);
+        if (o.isInstancedMesh || o.isReflector) resources.add(o);
       });
       resources.forEach((o) => o.dispose());
     },
