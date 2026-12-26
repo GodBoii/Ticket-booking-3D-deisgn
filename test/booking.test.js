@@ -9,6 +9,8 @@ import {
   schedules,
   slotKey,
   types,
+  services,
+  ticketDetails,
 } from "../src/data.js";
 let server, url;
 before(async () => {
@@ -141,4 +143,31 @@ test("local train and state bus have independent schedules and layouts", async (
     assert.equal(r.status, 200);
     assert.equal((await r.json()).total, price);
   }
+});
+
+test("MSRTC buses keep independent inventory and historical ticket details", async () => {
+  const request = await browser();
+  const base = { ...booking(2), time: "09:15", trip: 0, seats: ["1A"] };
+  const keys = new Set();
+  for (let section = 1; section < services[2].length; section++) {
+    const slot = { ...base, section };
+    const model = layout(2, 0, section);
+    assert.equal(model.seats.length, section === 1 ? 55 : 44);
+    const result = await request(slot);
+    assert.equal(result.status, 200);
+    const ticket = await result.json();
+    assert.equal(
+      ticketDetails(ticket).operator,
+      "MSRTC · " + model.service.title,
+    );
+    assert.equal(ticketDetails(ticket).route, "Mumbai → Pune");
+    assert.equal((await request(slot)).status, 409);
+    keys.add(slotKey(slot));
+  }
+  assert.equal(keys.size, 5);
+  assert.equal((await request({ ...base, section: 6 })).status, 400);
+  assert.deepEqual(ticketDetails({ ...base, section: 1 }), {
+    operator: "Karnataka Sarige",
+    route: "Bengaluru → Mysuru",
+  });
 });
