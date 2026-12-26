@@ -1,3 +1,4 @@
+import { sleeperTerminal } from "./sleeperTerminal";
 import { vehicleFinish } from "./finishes";
 import { railStation } from "./expressStation";
 import { applySigns, palms } from "./india";
@@ -24,6 +25,7 @@ function load(name) {
           if (
             [
               "jet",
+              "coach",
               "suburban",
               "suburban-car",
               "vande",
@@ -90,6 +92,8 @@ export function exterior(t, source, scene, carModel, schedule, model) {
     img.src = "/surfaces.png";
     return tile;
   };
+  if (model.bed)
+    return sleeperTerminal(scene, source, model, groundTexture, maps);
   if (t === 1)
     return railStation(scene, source, carModel, model, groundTexture, maps);
   const vehicle = source.clone(true);
