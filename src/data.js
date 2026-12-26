@@ -43,6 +43,32 @@ export function day(add = 0) {
   return d.toISOString().slice(0, 10);
 }
 export const services = {
+  3: [
+    {
+      name: "Passenger ferry",
+      title: "Marina Express",
+      description: "Main deck · 60 seats",
+      rows: 10,
+      cols: 6,
+      fare: 390,
+    },
+    {
+      name: "Twin-hull catamaran",
+      title: "Coral Swift",
+      description: "Panoramic cabin · 48 seats",
+      rows: 8,
+      cols: 6,
+      fare: 540,
+    },
+    {
+      name: "Motor launch",
+      title: "Konkan Pearl",
+      description: "Open sides · 32 seats",
+      rows: 8,
+      cols: 4,
+      fare: 450,
+    },
+  ],
   1: [
     {
       name: "Express train",
@@ -158,9 +184,11 @@ export function venueLabel({ type, section = 0 }) {
   return (
     (type === 2 && section > 0
       ? "MSRTC · " + services[2][section].title
-      : section === 1 && services[type]
-        ? services[type][1].title
-        : places[type]) +
+      : type === 3 && section > 0
+        ? services[type][section].title
+        : section === 1 && services[type]
+          ? services[type][1].title
+          : places[type]) +
     (isArena(type) ? " · " + stands[section] + " stand" : "")
   );
 }
@@ -192,12 +220,22 @@ export function layout(t, trip = 0, section = 0) {
   const local = t === 1 && section === 1,
     publicBus = t === 2 && section > 0;
   const service = serviceFor({ type: t, section });
-  const cols = local
-      ? 6
-      : publicBus
+  const cols =
+      t === 3
         ? service.cols
-        : [6, 4, 3, 6, 16, 14, 14, 10][t],
-    rows = local ? 10 : publicBus ? 11 : [14, 12, 6, 10, 10, 9, 10, 8][t];
+        : local
+          ? 6
+          : publicBus
+            ? service.cols
+            : [6, 4, 3, 6, 16, 14, 14, 10][t],
+    rows =
+      t === 3
+        ? service.rows
+        : local
+          ? 10
+          : publicBus
+            ? 11
+            : [14, 12, 6, 10, 10, 9, 10, 8][t];
   const sports = t >= 4,
     bed = t === 2 && !publicBus,
     split = publicBus ? 2 : bed ? 1 : cols / 2;
@@ -251,10 +289,10 @@ export function layout(t, trip = 0, section = 0) {
           : publicBus
             ? service.prices[trip]
             : Math.round(
-                ([4250, 650, 950, 390, 1200, 900, 1800, 280][t] *
+                ([4250, 650, 950, service?.fare, 1200, 900, 1800, 280][t] *
                   (premium ? 1.55 : 1) *
                   (1 + trip * 0.12) *
-                  (section % 2 ? 0.8 : 1)) /
+                  (t !== 3 && section % 2 ? 0.8 : 1)) /
                   10,
               ) * 10;
         const gap =
