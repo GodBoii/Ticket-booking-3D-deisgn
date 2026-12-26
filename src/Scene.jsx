@@ -51,7 +51,7 @@ function World(props) {
       antialias: true,
       alpha: true,
     });
-    renderer.localClippingEnabled = t === 0 || rail || model.bed;
+    renderer.localClippingEnabled = t < 3;
 
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = T.PCFShadowMap;
@@ -127,9 +127,7 @@ function World(props) {
       : null;
     const lowMemory = navigator.deviceMemory <= 4;
     const lighting =
-      (rail || t === 0 || model.bed) && !lowMemory
-        ? contactLighting(renderer, camera)
-        : null;
+      t < 3 && !lowMemory ? contactLighting(renderer, camera) : null;
     function renderView() {
       if (!lowMemory) fleet?.reflect?.(renderer);
       if (lighting && canvas.width * canvas.height <= 3200000)
@@ -189,6 +187,10 @@ function World(props) {
           : value
             ? 0.46
             : 0.65;
+      if (model.publicBus) {
+        sun.intensity = value ? 1.16 : 0.74;
+        scene.environmentIntensity = value ? 0.39 : 0.51;
+      }
       if (model.bed) scene.environmentIntensity = value ? 0.34 : 0.29;
       controls.maxPolarAngle = value && t > 0 ? 1.42 : 1.48;
       sun.shadow.camera.left = sun.shadow.camera.bottom = value ? -22 : -12;
@@ -212,6 +214,18 @@ function World(props) {
         (t === 0 && camera.aspect < 1 ? 1.52 : 1.25) / camera.aspect,
       );
     function distant() {
+      if (model.publicBus) {
+        const narrow = camera.aspect < 1;
+        return [
+          narrow
+            ? vector(4.29, 1.98, -16.18)
+            : vector(9.05, 2.084, -10.386).addScaledVector(
+                vector(0.68, 0.15, -0.82),
+                Math.max(0, 1.49 - camera.aspect) * 6,
+              ),
+          vector(0, 0.68, narrow ? -4.24 : -1.73),
+        ];
+      }
       if (model.bed) {
         const slim = camera.aspect < 1;
         return [
@@ -253,14 +267,18 @@ function World(props) {
       ];
     }
     const sky = new T.TextureLoader().load(
-      rail ? "/sky.png" : model.service ? "/landscape.png" : "/views.png",
+      rail || model.publicBus
+        ? "/sky.png"
+        : model.service
+          ? "/landscape.png"
+          : "/views.png",
       schedule,
     );
     sky.colorSpace = T.SRGBColorSpace;
     const idx = model.service?.landscape ?? (t < 4 ? t : 0);
     sky.repeat.set(0.496, 0.494);
     sky.offset.set((idx % 2) * 0.5 + 0.002, idx >= 2 ? 0.003 : 0.503);
-    if (rail) {
+    if (rail || model.publicBus) {
       sky.repeat.set(1, 1);
       sky.offset.set(0, 0);
     }
@@ -270,7 +288,7 @@ function World(props) {
       world.roof.visible = phase;
       world.berthLights?.(phase ? active : null);
       if (fleet?.yard) fleet.yard.visible = phase;
-      if (t === 0 || rail || model.bed) world.bowl.visible = !phase;
+      if (t < 3) world.bowl.visible = !phase;
       world.rear.visible = phase;
       world.upper.visible = state.current.deck === 1 || (phase && t === 2);
       scene.background = (phase && t < 4) || (t === 4 && active) ? sky : null;
@@ -331,23 +349,29 @@ function World(props) {
       const narrow = camera.aspect < 1;
       const dist = Math.max(15.8, (t >= 4 ? 17 : 11) / camera.aspect);
       controls.maxDistance = 65;
-      const eye = model.bed
+      const eye = model.publicBus
         ? narrow
-          ? vector(0, 18.6 + state.current.deck * 1.15, 2.15)
-          : vector(8, 13 + state.current.deck * 1.15, 3.2).multiplyScalar(
-              Math.max(1, 1.3 / camera.aspect),
+          ? vector(0, 14.53, 2.21)
+          : vector(6.68, 10.4, 2.97).multiplyScalar(
+              Math.max(1, 1.35 / camera.aspect),
             )
-        : t === 0
+        : model.bed
           ? narrow
-            ? vector(0.3, 17.5, 3)
-            : vector(8, 13, 3)
-          : t < 4
+            ? vector(0, 18.6 + state.current.deck * 1.15, 2.15)
+            : vector(8, 13 + state.current.deck * 1.15, 3.2).multiplyScalar(
+                Math.max(1, 1.3 / camera.aspect),
+              )
+          : t === 0
             ? narrow
-              ? vector(1, 20, 6)
-              : vector(10, 16, 4).multiplyScalar(
-                  Math.max(1, 1.32 / camera.aspect),
-                )
-            : vector(0, dist * 0.78 + 3, dist * 0.76);
+              ? vector(0.3, 17.5, 3)
+              : vector(8, 13, 3)
+            : t < 4
+              ? narrow
+                ? vector(1, 20, 6)
+                : vector(10, 16, 4).multiplyScalar(
+                    Math.max(1, 1.32 / camera.aspect),
+                  )
+              : vector(0, dist * 0.78 + 3, dist * 0.76);
       move(
         eye,
         vector(0, t < 4 ? state.current.deck * 1.15 + 0.3 : 1.45, 0),
@@ -391,6 +415,17 @@ function World(props) {
           eye.y - 0.12,
           s.z - (t === 0 ? 0.65 : rail ? 0.74 : 0.26),
         );
+      if (model.publicBus) {
+        const dx =
+          s.side === "Window"
+            ? Math.sign(s.x) * 0.82
+            : s.side === "Aisle"
+              ? s.c === 1
+                ? 0.623
+                : -0.623
+              : -0.163;
+        aim = vector(s.x + dx, eye.y - 0.062, s.z - 1);
+      }
       if (model.local) {
         const facing = s.r % 2 === 0 ? 1 : -1;
         eye.z = s.z + facing * 0.055;
@@ -459,7 +494,7 @@ function World(props) {
       canvas.style.width = "100%";
       canvas.style.height = "100%";
       camera.aspect = w / h;
-      if (rail) {
+      if (rail || model.publicBus) {
         sky.repeat.x = Math.min(1, camera.aspect / 1.6);
         sky.offset.x = (1 - sky.repeat.x) / 2;
       }
@@ -502,9 +537,9 @@ function World(props) {
             move(
               pos
                 .clone()
-                .add(model.bed ? vector(0.5, 0.42, -0.28) : vector(2, 1, 1.5)),
+                .add(t === 2 ? vector(0.5, 0.42, -0.28) : vector(2, 1, 1.5)),
               target,
-              model.bed ? 49 : 46,
+              t === 2 ? 49 : 46,
               2450,
             );
             controls.enabled = false;
@@ -537,7 +572,9 @@ function World(props) {
                   : model.local
                     ? 0.446
                     : model.publicBus
-                      ? 0.48
+                      ? model.cols === 5
+                        ? 0.395
+                        : 0.472
                       : 0.56,
               t < 4 ? 1.22 : 1,
               0.64,
