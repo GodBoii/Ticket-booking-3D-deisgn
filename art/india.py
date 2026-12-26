@@ -1,6 +1,7 @@
 """Indian rail and bus rolling stock for Seatly, dimensions adapted to the viewer."""
 from fleet import mesh, start, finish, beam, box, loft, palette, pi, sin, cos
 from vehicles import wheels, coach
+from vande import vande
 
 palette.update({
     'saffron':('ffad03',.34,.19), 'maroon':('b0091d',.28,.19),
@@ -102,46 +103,6 @@ def sarige():
         box('port',1.13*s,.12,5.864,.12,.65,.079,.037)
     finish('sarige')
 
-def vande():
-    start()
-    profile=[(-12.72,.027,.267,.27),(-12.649,.019,.93,.547),(-12.433,.108,1.269,.821),(-11.921,.341,1.464,1.192),(-11.13,.687,1.584,1.56),(-10.49,.897,1.667,1.787),(-9,.91,1.7,1.8),(10.39,.91,1.7,1.8)]
-    loft('ceramic',profile,.51,n=96)
-    for s in (-1,1):
-        for j in range(1,6):
-            rows=[]
-            for k in (j,j+1):
-                z,y,w,h=profile[k]
-                for v in range(13):
-                    theta=(-1.14+v*.183) if k==1 else (-.772+v*.149) if k==2 else (-.187+v*.102) if k==3 else (.299+v*.062) if k==4 else (.61+v*.032)
-                    rows.append((s*(w+.038)*cos(theta)**.51,y+(h+.038)*(-1 if theta<0 else 1)*abs(sin(theta))**.51,z-.018))
-            mesh('ocean',rows,[(i,i+1,i+14,i+13) for i in range(12)])
-    box('graphite',0,-.74,.62,3.06,.44,19.8,.16)
-    for z in (-8.55,-6.92,6.76,8.26):
-        wheels(1.15,-.94,z,.46)
-    for s in (-1,1):
-        box('ocean',1.58*s,2.174,-.01,.126,.307,20.751,.062)
-        box('midnight',1.693*s,1.21,1,.032,1.08,18.61,.014)
-        for j in range(15):
-            box('glass',1.72*s,1.23,-6.07+j*1.04,.053,.76,.888,.026)
-        box('ocean',1.696*s,.47,1,.056,.21,18.56,.027)
-        box('aqua',1.694*s,.285,1,.041,.048,18.54)
-        for z in (-7.13,9.11):
-            box('ocean',1.706*s,.769,z,.119,2.24,.976,.042)
-            box('tint',1.777*s,1.25,z,.06,.79,.5,.029)
-        box('glass',1.687*s,1.39,-9.452,.072,.816,1.239,.035)
-        box('glass',1.218*s,1.083,-11.957,.32,.563,.34,.138,rx=.611)
-        beam('lamp',(1.211*s,1.061,-12.049),(1.211*s,1.061,-12.207),.113,20)
-    box('rubber',0,1.889,-11.655,2.176,1.562,.157,.078,rx=.626)
-    box('tint',0,1.892,-11.718,2.016,1.336,.088,.043,rx=.626)
-    for s in (-1,1):
-        beam('rubber',(.624*s,1.379,-12.226),(.281*s,2.09,-11.699),.025)
-    for i,mat in enumerate(['copper','ceramic','jade']):
-        box(mat,0,1.132-i*.063,-12.474-i*.026,.465,.063,.038,rx=.41)
-    box('ocean',0,-.686,-12.324,2.307,.39,.297,.116)
-    box('rubber',0,2.551,-11.081,.68,.252,.287,.116)
-    beam('lamp',(0,2.56,-11.121),(0,2.56,-11.244),.099)
-    box('aluminium',0,2.739,0,1.39,.176,5.213,.081)
-    finish('vande')
 if __name__=='__main__':
     suburban(False)
     suburban(True)
