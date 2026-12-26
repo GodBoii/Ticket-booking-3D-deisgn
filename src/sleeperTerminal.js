@@ -1,6 +1,8 @@
+import { platform } from "./platform";
+import { scanned } from "./scans";
 import { fleetSigns, marathiStops } from "./msrtc";
 import * as T from "three";
-import { finish, surface, vehicleFinish } from "./finishes";
+import { surface, vehicleFinish } from "./finishes";
 import { palms } from "./india";
 import { trips, schedules } from "./data";
 
@@ -33,7 +35,7 @@ function panel(text, fg, bg, ratio) {
   return new T.MeshBasicMaterial({ map });
 }
 
-export function busTerminal(scene, source, model, texture, maps) {
+export function busTerminal(scene, source, model, maps, refresh) {
   const yard = new T.Group(),
     group = new T.Group();
   const vehicle = source.clone();
@@ -45,18 +47,12 @@ export function busTerminal(scene, source, model, texture, maps) {
   const [native, arrival] = (model.publicBus ? marathiStops : names)[
     model.trip
   ];
-  const concrete = surface("stone"),
+  const concrete = scanned("concrete_floor_02", refresh, maps),
     metal = surface("steel"),
     paint = surface("paint"),
     lit = new T.MeshBasicMaterial();
-  const asphalt = finish(
-    new T.MeshStandardMaterial({ map: texture(0, 12, 28) }),
-    "stone",
-    1.15,
-    0.008,
-    0.87,
-    0.04,
-  );
+  const asphalt = scanned("asphalt_03", refresh, maps);
+  platform(yard, false, model.bed, maps);
   const batches = new Map(),
     labels = new Map(),
     unit = new T.BoxGeometry(),
@@ -173,7 +169,7 @@ export function busTerminal(scene, source, model, texture, maps) {
     o.material = glass.get(o.material);
   });
   // Kerbside lay-by, asphalt carriageway, dashed lane lines and pedestrian crossing.
-  block(0, road - 0.119, 0, 140, 0.21, 240, "#858389", asphalt);
+  block(0, road - 0.119, 0, 140, 0.21, 240, "#4e4b49", asphalt);
   block(-5.99, road + 0.087, 0, 8.06, 0.224, 94, "#b49e87");
   for (let j = -48; j < 48; j++) {
     block(
@@ -509,6 +505,43 @@ export function busTerminal(scene, source, model, texture, maps) {
       block(x, road + floors * 2.758, z, 8.712, 0.293, 8.68, steel);
       for (let l = 0; l < floors; l++) {
         const y = road + 1.306 + 2.758 * l;
+        const facade = x - s * 4.55;
+        if (l > 0) {
+          for (const dy of [-0.68, -0.38, -0.12])
+            block(facade, y + dy, z, 0.049, 0.047, 8.28, steel, metal);
+          for (let post = -8; post <= 8; post++)
+            block(
+              facade,
+              y - 0.515,
+              z + post * 0.49,
+              0.042,
+              0.86,
+              0.041,
+              steel,
+              metal,
+            );
+          if ((l + j) % 3 !== 0) {
+            block(
+              x - s * 4.29,
+              y + 0.59,
+              z + 1.84,
+              0.36,
+              0.59,
+              0.92,
+              "#b5aca0",
+            );
+            for (let vane = -3; vane <= 3; vane++)
+              block(
+                x - s * 4.48,
+                y + 0.58 + vane * 0.06,
+                z + 1.84,
+                0.025,
+                0.027,
+                0.72,
+                "#5c6062",
+              );
+          }
+        }
         block(x - s * 4.13, y - 0.971, z, 0.909, 0.143, 8.322, "#766959");
         for (let k = 0; k < 4; k++) {
           const warm = (l * 3 + j + k * 7) % 5 < 2;
