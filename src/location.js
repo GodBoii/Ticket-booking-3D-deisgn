@@ -1,6 +1,6 @@
 import * as T from "three";
 
-export function locationMap(name, refresh, maps) {
+function locationMap(name, refresh, maps) {
   const map = new T.TextureLoader().load(
     "/materials/" + name + ".webp",
     refresh,
@@ -96,8 +96,8 @@ export function stationFronts(yard, rail, night, maps, refresh) {
     const object = new T.Object3D();
     entries.forEach(([x, y, z, w, h, angle], i) => {
       object.position.set(x, y, z);
-      object.rotation.y = angle;
-      object.scale.set(i % 2 ? -w : w, h, 1);
+      object.rotation.y = angle + (i % 2 ? Math.PI : 0);
+      object.scale.set(w, h, 1);
       object.updateMatrix();
       batch.setMatrixAt(i, object.matrix);
       batch.setColorAt(
