@@ -1,0 +1,442 @@
+import * as T from "three";
+export function venue(v, t, model) {
+  const { box, curve, photo, glow, top, base, canvas, sign, part, cyl, scene } =
+    v;
+  const dark = "#171a25",
+    steel = "#535768",
+    warm = "#ffce8e",
+    red = "#741527";
+  const cinema = t === 7,
+    concert = t === 6,
+    football = t === 4;
+  const pitch = model.seats[model.cols].z - model.seats[0].z;
+  const width = cinema ? 12.6 : 14;
+  for (let r = 0; r < model.rows; r++) {
+    const { z, y } = model.seats[r * model.cols];
+    box(
+      0,
+      y / 2 - 0.28,
+      z,
+      width,
+      y + 0.55,
+      pitch + 0.004,
+      cinema ? "#32161f" : "#30303e",
+    );
+    for (let x of [0, width / 2 - 0.35, -width / 2 + 0.35]) {
+      box(x, y - 0.04, z - pitch / 2, 0.6, 0.04, 0.05, warm, 0, 0, 0, glow);
+      box(x, y - 0.107, z - pitch * 0.53, 0.66, 0.19, 0.24, steel);
+    }
+  }
+  if (cinema || concert) {
+    const festival = concert
+      ? canvas(1024, 440, (c, w, h) => {
+          const g = c.createLinearGradient(0, 0, w, h);
+          g.addColorStop(0, "#311260");
+          g.addColorStop(0.6, "#cc206f");
+          g.addColorStop(1, "#340d51");
+          c.fillStyle = g;
+          c.fillRect(0, 0, w, h);
+          c.lineWidth = 2;
+          for (let j = 0; j < 70; j++) {
+            c.strokeStyle = "rgba(255,170,245,.52)";
+            c.beginPath();
+            for (let i = 0; i < w; i += 5)
+              c.lineTo(i, 125 + j * 3 + 99 * Math.sin(i * 0.009 + j * 0.055));
+            c.stroke();
+          }
+          c.fillStyle = "white";
+          c.font = "bold 78px Arial";
+          c.textAlign = "center";
+          c.fillText("S O U N D W A V E", 512, 249);
+        })
+      : null;
+    const Z = cinema ? -11 : -22,
+      W = cinema ? 10 : 14;
+    box(0, -0.29, Z / 2, cinema ? 13 : 37, 0.5, -Z + 3, dark);
+    box(0, 3.6, Z - 0.3, W + 0.55, 6.2, 0.48, "#080815");
+    box(
+      0,
+      3.6,
+      Z,
+      W,
+      5.6,
+      0.06,
+      "white",
+      0,
+      0,
+      0,
+      cinema ? photo(1) : festival,
+    );
+    if (cinema) {
+      for (let k of [-1, 1]) {
+        for (let i = 0; i < 38; i++)
+          cyl(
+            k * (5.17 + i * 0.04),
+            3.4,
+            Z + 0.12 + Math.sin(i) * 0.09,
+            0.18,
+            7,
+            0.18,
+            i % 2 ? red : "#521122",
+          );
+        for (let i = 0; i < 10; i++) {
+          const z = i * 1.96 - 10;
+          curve(
+            k * 6.5,
+            3.6,
+            z,
+            0.47,
+            8.4,
+            1.94,
+            i % 2 ? "#381e27" : "#462631",
+          );
+          box(k * 6.23, 4.3, z, 0.16, 0.41, 0.27, warm, 0, 0, 0, glow);
+          if (i % 2 === 0) {
+            const lamp = new T.PointLight(0xffad58, 4, 3);
+            lamp.position.set(k * 5.94, 4.2, z);
+            scene.add(lamp);
+          }
+        }
+      }
+      top();
+      box(0, 4, 7.5, 13, 9, 0.37, dark);
+      top();
+      box(0, 8, 0, 14, 0.4, 25, dark);
+      base();
+    } else {
+      box(0, 6, Z - 2, 39, 15, 0.41, dark);
+      box(0, 0.18, Z + 2, 22, 0.8, 6, dark);
+      box(0, 0.18, Z + 7, 2.9, 0.8, 7, dark);
+      for (let k of [-1, 1]) {
+        box(0, 0.6, Z + 5, 22, 0.06, 0.1, "#ff7ee6", 0, 0, 0, glow);
+        box(k * 1.45, 0.59, Z + 7, 0.08, 0.05, 7, "#9567ff", 0, 0, 0, glow);
+        box(k * 9, 4, Z + 1, 3.2, 7, 0.2, "white", 0, 0, 0, festival);
+        for (let u = 0; u < 8; u++) {
+          const height = 1.35 + u * 0.62;
+          box(k * 11.07, height, Z + 1.7, 0.69, 0.58, 0.62, "#060610");
+          box(k * 11.07, height, Z + 2.02, 0.61, 0.02, 0.018, "#7a7297");
+        }
+        box(k * 7.46, 4, Z, 0.2, 8, 0.2, steel);
+        box(0, 7.88, Z, 23, 0.18, 0.2, steel);
+        for (let j = 0; j < 10; j++) {
+          const angle = k * (0.13 + j * 0.103),
+            color = j % 2 ? "#ff4bad" : "#9a7bff";
+          const cone = new T.ConeGeometry(1.05, 22, 20, 1, true);
+          const mat = new T.MeshBasicMaterial({
+            color,
+            transparent: true,
+            opacity: 0.095,
+            depthWrite: false,
+            blending: T.AdditiveBlending,
+            side: T.DoubleSide,
+          });
+          part(
+            cone,
+            k * (j + 1) + 11 * Math.sin(angle),
+            7 + 11 * Math.cos(angle) * 0.83,
+            Z + 1 + 6 * Math.cos(angle),
+            1,
+            1,
+            1,
+            "white",
+            Math.PI + 0.58,
+            0,
+            angle,
+            mat,
+          );
+          cyl(k * (j + 1), 7, Z + 1, 0.38, 0.42, 0.38, color, 1.57, 0, 0, glow);
+        }
+        for (let r = 0; r < 12; r++)
+          for (let j = 0; j < 17; j++) {
+            const x = k * (2.3 + j * 0.68),
+              z = -17 + r * 0.95;
+            curve(x, 0.64, z, 0.54, 0.59, 0.132, "#381e47");
+            box(x, 0.36, z - 0.17, 0.51, 0.092, 0.39, "#261532");
+            box(x, 0.17, z - 0.16, 0.29, 0.36, 0.22, "#12101e");
+          }
+        const lamp = new T.PointLight(k > 0 ? 0x902fff : 0xff167c, 186, 24);
+        lamp.position.set(k * 5, 4, -16);
+        scene.add(lamp);
+        for (let i = 0; i < 6; i++) {
+          box(
+            k * (2 + i * 1.58),
+            0.84,
+            -17.58,
+            1.1,
+            0.48,
+            0.67,
+            "#100f15",
+            -0.11,
+          );
+          box(
+            k * (2 + i * 1.58),
+            1.05,
+            -17.57,
+            0.74,
+            0.045,
+            0.5,
+            "#212035",
+            -0.11,
+          );
+        }
+      }
+    }
+    if (cinema) return;
+  }
+  v.bowl();
+  const distance = football ? 43 : concert ? 16 : 17;
+  const a = football ? 58 : concert ? 22 : 20,
+    b = football ? 38 : concert ? 13 : 12;
+  box(0, -1.5, -distance, 2 * a + 32, 1, 2 * b + 32, "#141722");
+  if (!football && !concert) {
+    top();
+    box(0, 9.2, -distance, 4.8, 2.5, 4.8, "#080b16");
+    const score = canvas(640, 240, (c, w, h) => {
+      c.fillStyle = "#131e3b";
+      c.fillRect(0, 0, w, h);
+      c.fillStyle = "white";
+      c.font = "bold 46px Arial";
+      c.textAlign = "center";
+      c.fillText("HOME        00:00        AWAY", 320, 68);
+      c.font = "bold 116px Arial";
+      c.fillStyle = "#ffab41";
+      c.fillText("00      00", 320, 194);
+    });
+    for (const k of [-1, 1]) {
+      box(
+        0,
+        9.2,
+        -distance + k * 2.43,
+        4.76,
+        2.35,
+        0.06,
+        "white",
+        0,
+        k < 0 ? Math.PI : 0,
+        0,
+        score,
+      );
+      box(
+        k * 2.43,
+        9.2,
+        -distance,
+        4.76,
+        2.35,
+        0.06,
+        "white",
+        0,
+        (k * Math.PI) / 2,
+        0,
+        score,
+      );
+      cyl(k * 1.25, 13.5, -distance, 0.12, 7, 0.12, steel);
+    }
+    v.bowl();
+  }
+  if (!concert) {
+    const w = football ? 105 : 28,
+      h = football ? 68 : 15;
+    const floor = canvas(2048, 1200, (ctx, W, H) => {
+      ctx.scale(W / w, H / h);
+      ctx.fillStyle = football ? "#268548" : "#daa268";
+      ctx.fillRect(0, 0, w, h);
+      for (let i = 0; i < (football ? 14 : 92); i++) {
+        ctx.fillStyle = i % 2 ? "#ffffff19" : "#1500000a";
+        ctx.fillRect(
+          (w * i) / (football ? 14 : 92),
+          0,
+          w / (football ? 14 : 92),
+          h,
+        );
+      }
+      for (let i = 0; i < 30000; i++) {
+        ctx.fillStyle = Math.random() > 0.5 ? "#ffffff18" : "#00000014";
+        ctx.fillRect(
+          Math.random() * w,
+          Math.random() * h,
+          football ? 0.17 : 0.16,
+          football ? 0.13 : 0.009,
+        );
+      }
+      ctx.lineWidth = football ? 0.19 : 0.08;
+      ctx.strokeStyle = "#fff";
+      ctx.strokeRect(0.1, 0.1, w - 0.2, h - 0.2);
+      ctx.beginPath();
+      ctx.moveTo(w / 2, 0);
+      ctx.lineTo(w / 2, h);
+      ctx.stroke();
+      function ring(x, y, r) {
+        ctx.beginPath();
+        ctx.arc(x, y, r, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ring(w / 2, h / 2, football ? 9.15 : 1.8);
+      for (let k of [-1, 1]) {
+        const x = k === 1 ? 0 : w;
+        if (football) {
+          ctx.strokeRect(x, h / 2 - 20, k * 16.5, 40);
+          ctx.strokeRect(x, h / 2 - 9, k * 5.5, 18);
+        } else {
+          ctx.fillStyle = "#153878";
+          ctx.fillRect(x, 5.05, k * 5.8, 4.9);
+          ctx.strokeRect(x, 5.05, k * 5.8, 4.9);
+          ring(x + k * 5.8, 7.5, 1.8);
+          ring(x + k * 1.5, 7.5, 6.75);
+        }
+      }
+    });
+    box(0, -0.87, -distance, w, 0.08, h, "white", 0, 0, 0, floor);
+    for (let k of [-1, 1]) {
+      const X = (k * w) / 2;
+      if (football) {
+        for (let j of [-1, 1])
+          box(X, 0.4, -distance + j * 3.66, 0.15, 2.45, 0.15, "white");
+        box(X, 1.64, -distance, 0.16, 0.15, 7.5, "white");
+        for (let i = 0; i <= 20; i++)
+          box(
+            X + k * 1.3,
+            0.41,
+            -distance - 3.65 + i * 0.365,
+            0.035,
+            2.4,
+            0.035,
+            "white",
+          );
+        for (let i = 0; i <= 8; i++)
+          box(
+            X + k * 1.3,
+            -0.8 + i * 0.3,
+            -distance,
+            0.035,
+            0.035,
+            7.3,
+            "white",
+          );
+      } else {
+        box(X + k * 0.6, 0.9, -distance, 0.43, 3.5, 0.44, "#143859");
+        box(X - k * 0.3, 2.65, -distance, 2, 0.22, 0.25, steel);
+        box(X - k * 1.25, 2.74, -distance, 0.08, 1.05, 1.82, "#ededed");
+        part(
+          new T.TorusGeometry(0.25, 0.028, 8, 28),
+          X - k * 1.52,
+          2.24,
+          -distance,
+          1,
+          1,
+          1,
+          "#ff480d",
+          1.57,
+        );
+        cyl(X - k * 1.52, 2.04, -distance, 0.4, 0.38, 0.4, "white");
+      }
+    }
+  }
+  for (let side = 0; side < 4; side++) {
+    const near = side === [1, 3, 0, 2][model.section];
+    if (near) v.rear();
+    else v.bowl();
+    const along = side < 2,
+      k = side % 2 ? 1 : -1,
+      span = along ? a : b;
+    if (concert && side === 0) continue;
+    for (let row = 0; row < (football ? 24 : 15); row++) {
+      const dist = (along ? b : a) + row * 0.75,
+        y = row * 0.46;
+      const block = (p, dy, W, H, D, material, color, soft = false) => {
+        if (near && Math.abs(p) < 7.5 + W / 2 && row < 14) return;
+        const x = along ? p : k * dist,
+          z = -distance + (along ? k * dist : p);
+        (soft ? curve : box)(
+          x,
+          y + dy,
+          z,
+          along ? W : D,
+          H,
+          along ? D : W,
+          color,
+          0,
+          0,
+          0,
+          material,
+        );
+      };
+      const n = Math.floor((span + row * 0.75) / 0.65);
+      for (let j = -n; j <= n; j++) {
+        if (j % 16 === 0) continue;
+        block(
+          j * 0.65,
+          0.46,
+          0.55,
+          0.75,
+          0.4,
+          undefined,
+          football
+            ? row % 2
+              ? "#9c142b"
+              : "#ae1c2d"
+            : concert
+              ? "#33264c"
+              : "#174d88",
+        );
+      }
+      for (let j = -n; j < n; j += 16) {
+        const cells = Math.min(n - j, 16),
+          mid = (j + cells / 2) * 0.65;
+        block(mid, -0.21, cells * 0.65, 0.49, 0.78, undefined, dark);
+        if (row === 10 || row === 0)
+          block(mid, 0.28, cells * 0.65, 0.93, 0.86, sign, "white");
+      }
+    }
+    const height = football ? 15 : 11,
+      reach = (along ? b : a) + (football ? 15 : 10);
+    for (
+      let j = -span - (football ? 15 : 10);
+      j <= span + (football ? 15 : 10);
+      j += 2
+    ) {
+      const x = along ? j : k * reach,
+        z = -distance + (along ? k * reach : j);
+      box(x, height, z, along ? 2 : 6, 0.42, along ? 6 : 2, "#242c39");
+      box(
+        x,
+        height + 0.24,
+        z,
+        along ? 0.049 : 6,
+        0.092,
+        along ? 6 : 0.049,
+        steel,
+      );
+      box(
+        x,
+        height + 0.29,
+        z,
+        along ? 2 : 0.12,
+        0.03,
+        along ? 0.12 : 2,
+        "#65728a",
+      );
+      box(x, height - 1, z, along ? 2 : 0.24, 0.26, along ? 0.24 : 2, steel);
+      box(x, height - 0.53, z, 0.11, 1.11, 0.11, steel);
+      box(x, height - 2.5, z, 0.16, 4.88, 0.16, steel);
+      box(
+        x,
+        height - 0.36,
+        z,
+        along ? 1.8 : 0.21,
+        0.31,
+        along ? 0.21 : 1.8,
+        concert ? "#f5a2ff" : "white",
+        0,
+        0,
+        0,
+        glow,
+      );
+    }
+  }
+  base();
+  if (!football) {
+    top();
+    box(0, 17, -distance, 78, 0.5, 77, dark);
+    base();
+  }
+}
