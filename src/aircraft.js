@@ -64,6 +64,26 @@ export function airCabin(v, model, aircraft) {
     c.fillText("VISTA AIR", 23, 108);
   });
   const carpet = surface("carpet");
+  const placard = canvas(512, 144, (c) => {
+    c.fillStyle = "#ebebe6";
+    c.fillRect(0, 0, 512, 144);
+    c.fillStyle = "#252d38";
+    c.textAlign = "center";
+    c.font = "bold 32px Arial";
+    c.fillText("CREW ACCESS ONLY", 256, 57);
+    c.font = "24px Arial";
+    c.fillText("PLEASE KEEP CLEAR", 256, 105);
+  });
+  const sealRing = new T.TorusGeometry(0.154, 0.007, 6, 48);
+  const glass = new T.MeshPhysicalMaterial({
+    roughness: 0.08,
+    clearcoat: 0.9,
+    transparent: true,
+    opacity: 0.062,
+    depthWrite: false,
+  });
+  const pane = new T.CircleGeometry(0.15, 48);
+
   v.glassCover = new T.MeshPhysicalMaterial({
     transparent: true,
     opacity: 0.106,
@@ -208,6 +228,44 @@ export function airCabin(v, model, aircraft) {
       box(side * 0.697, 1.704, z, 0.103, 0.016, 0.27, "white", 0, 0, 0, tag);
       part(panel, x, 1.17, z, 1, 1, 1, ivory, 0, rot);
       part(rim, x, 1.17, z, 1, 1, 1, "#e6e8ea", 0, rot);
+      part(
+        sealRing,
+        x + side * 0.026,
+        1.17,
+        z,
+        1,
+        1.38,
+        1,
+        "#39414c",
+        0,
+        Math.PI / 2,
+      );
+      part(
+        pane,
+        x + side * 0.021,
+        1.17,
+        z,
+        1,
+        1.384,
+        1,
+        "#94bbeb",
+        0,
+        (-side * Math.PI) / 2,
+        0,
+        glass,
+      );
+      for (const dz of [-0.307, 0.307]) {
+        for (let j = 0; j < 4; j++)
+          box(
+            x - side * 0.049,
+            0.534 + j * 0.017,
+            z + dz,
+            0.012,
+            0.008,
+            0.182,
+            "#65717f",
+          );
+      }
       curve(x - side * 0.003, 1.17, z - pitch / 2, 0.009, 1.08, 0.006, trim);
       curve(x - side * 0.027, 1.397, z, 0.027, 0.018, 0.101, trim);
       // Individual service panels, ball vents and recessed reading lights
@@ -314,6 +372,36 @@ export function airCabin(v, model, aircraft) {
     box(0, 1.12, z, 3.78, 2.24, 0.09, ivory);
     curve(0, 1, z - end * 0.053, 0.73, 2, 0.06, trim);
     curve(0, 0.99, z - end * 0.08, 0.679, 1.935, 0.05, "#d8dce1");
+    box(
+      0,
+      1.49,
+      z - end * 0.113,
+      0.31,
+      0.093,
+      0.005,
+      "white",
+      0,
+      end > 0 ? Math.PI : 0,
+      0,
+      placard,
+    );
+    for (let i = 0; i < 10; i++)
+      box(0, 0.164 + i * 0.024, z - end * 0.112, 0.501, 0.01, 0.013, "#535d68");
+    for (const h of [0.52, 1.03, 1.685])
+      cyl(
+        -0.339,
+        h,
+        z - end * 0.105,
+        0.024,
+        0.125,
+        0.024,
+        steel,
+        0,
+        0,
+        0,
+        metal,
+      );
+    box(0.217, 1, z - end * 0.111, 0.067, 0.241, 0.017, ink);
     box(0.222, 1, z - end * 0.115, 0.112, 0.032, 0.036, steel);
     box(0, 2.066, z - end * 0.065, 0.475, 0.089, 0.025, "white", 0, 0, 0, exit);
     for (const side of [-1, 1]) {
@@ -331,6 +419,38 @@ export function airCabin(v, model, aircraft) {
         0,
         label,
       );
+      for (let i = 0; i < 3; i++) {
+        const dz = z - end * 0.175,
+          dy = 0.278 + i * 0.234;
+        box(side * 1.11, dy, dz, 0.223, 0.045, 0.024, ink);
+        box(
+          side * 1.11,
+          dy,
+          dz - end * 0.016,
+          0.169,
+          0.019,
+          0.012,
+          trim,
+          0,
+          0,
+          0,
+          metal,
+        );
+        for (const d of [-1, 1])
+          box(
+            side * 1.11 + 0.519 * d,
+            dy,
+            dz,
+            0.058,
+            0.114,
+            0.013,
+            "#b4bfca",
+            0,
+            0,
+            0,
+            metal,
+          );
+      }
       for (let j = 0; j < 3; j++)
         curve(
           side * 1.11,
