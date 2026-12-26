@@ -199,7 +199,7 @@ export function stateCabin(v, model, source) {
   const premium = service.model === "shivneri";
   const half = 4.477;
   const colour = service.colour;
-  v.seatFinish = surface(classic ? "vinyl" : "fabric");
+  v.seatFinish = v.scan(classic ? "leather_red_02_rough" : "velour_velvet");
   v.busStyle = {
     classic,
     premium,
@@ -485,6 +485,36 @@ export function stateSeat({ curve, cyl, box, metal, busStyle, seatFinish }, s) {
     metal,
   );
   if (classic) {
+    for (const k of [-1, 1]) {
+      cyl(
+        x + k * w * 0.401,
+        0.826,
+        z + 0.251,
+        0.016,
+        0.481,
+        0.016,
+        steel,
+        0.098,
+        0,
+        0,
+        metal,
+      );
+      for (const h of [0.619, 0.99])
+        cyl(
+          x + k * w * 0.401,
+          h,
+          z + 0.27 + (h - 0.82) * 0.098,
+          0.026,
+          0.014,
+          0.026,
+          steel,
+          1.57,
+          0,
+          0,
+          metal,
+        );
+    }
+    curve(x, 0.888, z + 0.26, w * 0.67, 0.026, 0.024, "#613624", 0.098);
     for (let j = 0; j < 5; j++)
       curve(
         x,
