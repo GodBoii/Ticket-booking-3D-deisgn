@@ -402,6 +402,7 @@ function World(props) {
         Math.sin(pitch),
         -Math.cos(yaw) * Math.cos(pitch),
       );
+    let curtain = 0;
     function move(pos, aim, fov, duration) {
       controls.enabled = false;
       fly = {
@@ -410,6 +411,7 @@ function World(props) {
         fov,
         start: performance.now(),
         duration: reduced.matches ? 0 : duration,
+        curtain,
         from: camera.position.clone(),
         old: camera.quaternion.clone(),
         angle: camera.fov,
@@ -453,10 +455,14 @@ function World(props) {
                 : vector(10, 16, 4).multiplyScalar(
                     Math.max(1, 1.32 / camera.aspect),
                   )
+              : t === 7
+                ? narrow
+                  ? vector(0, dist * 0.82, dist * 0.58)
+                  : vector(0, dist * 0.72, dist * 0.89)
               : vector(0, dist * 0.78 + 3, dist * 0.76);
       move(
         eye,
-        vector(0, t < 4 ? state.current.deck * 1.15 + 0.3 : 1.45, 0),
+        vector(0, t < 4 ? state.current.deck * 1.15 + 0.3 : 1.45, t === 7 ? -1.6 : 0),
         49,
         animate ? 1020 : 0,
       );
@@ -538,7 +544,7 @@ function World(props) {
       const v = aim.clone().sub(eye).normalize();
       yaw = Math.atan2(v.x, -v.z);
       pitch = Math.asin(v.y);
-      move(eye, aim, t < 4 ? 82 : t === 6 ? 67 : t === 7 ? 64 : 76, 1250);
+      move(eye, aim, t < 4 ? 82 : t === 6 ? 67 : t === 7 ? Math.min(108, Math.max(76, 54 / camera.aspect)) : 76, 1250);
     }
     function draw(now) {
       frame = 0;
@@ -548,10 +554,20 @@ function World(props) {
             ? Math.min(1, Math.max(0, (now - f.start) / f.duration))
             : 1,
           u = p * p * (3 - 2 * p);
+        if (world.setCurtain) {
+          curtain = T.MathUtils.lerp(f.curtain, active ? 1 : 0, u);
+          world.setCurtain(curtain);
+        }
         camera.position.lerpVectors(f.from, f.pos, u);
         if (active && f.duration)
           camera.position.y += Math.sin(Math.PI * u) * 1.3;
         camera.quaternion.slerpQuaternions(f.old, f.to, u);
+        // Keep the stage in frame while the camera rises above the rows.
+        if (t === 7 && active && f.curtain < 1 && p < 1) {
+          const travel = camera.quaternion.clone();
+          camera.lookAt(f.aim);
+          camera.quaternion.slerp(travel, 1 - Math.sin(Math.PI * u));
+        }
         camera.fov = T.MathUtils.lerp(f.angle, f.fov, u);
         camera.updateProjectionMatrix();
         if (p >= 1) {
