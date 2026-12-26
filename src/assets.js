@@ -1,3 +1,4 @@
+import { expressStation } from "./expressStation";
 import { applySigns, palms, station } from "./india";
 import { serviceFor } from "./data";
 import * as T from "three";
@@ -43,7 +44,7 @@ export function assets(t, model) {
   return Promise.all([
     t < 4 ? load(model.service?.model || models[t]) : null,
     t === 7 ? load("recliner") : null,
-    t === 1 ? load(model.local ? "suburban-car" : "car") : null,
+    t === 1 ? load(model.local ? "suburban-car" : "vande-coach") : null,
   ]);
 }
 export function exterior(t, source, scene, carModel, schedule, model) {
@@ -78,6 +79,8 @@ export function exterior(t, source, scene, carModel, schedule, model) {
     img.src = "/surfaces.png";
     return tile;
   };
+  if (model.service?.model === "vande")
+    return expressStation(scene, source, carModel, model, groundTexture, maps);
   const vehicle = source.clone(true);
   group.add(vehicle);
   if (model.service) applySigns(group, model, maps);
@@ -157,35 +160,7 @@ export function exterior(t, source, scene, carModel, schedule, model) {
         "#504541",
         Array.from({ length: 200 }, (_, i) => [5.48, 0.067, i * 0.67 - 67]),
       );
-    } else if (!rail) palms(group, y);
-    else {
-      const fir = new T.TextureLoader().load("/fir.png", schedule);
-      fir.colorSpace = T.SRGBColorSpace;
-      maps.push(fir);
-      const trees = new T.InstancedMesh(
-        new T.PlaneGeometry(1, 1),
-        new T.MeshBasicMaterial({
-          map: fir,
-          side: T.DoubleSide,
-          alphaTest: 0.51,
-        }),
-        900,
-      );
-      const m = new T.Matrix4();
-      for (let i = 0; i < 450; i++) {
-        const x = -bed / 2 - 4 - Math.random() * 41,
-          z = Math.random() * 170 - 85,
-          h = (2 + Math.random() * 7) * (rail ? 1 : 0.84);
-        for (let j = 0; j < 2; j++) {
-          m.makeRotationY(0.75 + (j * Math.PI) / 2)
-            .scale(new T.Vector3(h * 0.66, h, 1))
-            .setPosition(x, y + h * 0.5, z);
-          trees.setMatrixAt(i * 2 + j, m);
-        }
-      }
-      trees.castShadow = true;
-      group.add(trees);
-    }
+    } else palms(group, y);
     if (rail) {
       const poles = Array.from({ length: 14 }, (_, j) => [
         -3.5,
