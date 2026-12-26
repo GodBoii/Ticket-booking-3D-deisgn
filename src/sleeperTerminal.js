@@ -1,3 +1,4 @@
+import { stationFronts } from "./location";
 import { platform } from "./platform";
 import { scanned } from "./scans";
 import { fleetSigns, marathiStops } from "./msrtc";
@@ -53,6 +54,7 @@ export function busTerminal(scene, source, model, maps, refresh) {
     lit = new T.MeshBasicMaterial();
   const asphalt = scanned("asphalt_03", refresh, maps);
   platform(yard, false, model.bed, maps);
+  stationFronts(yard, false, model.bed, maps, refresh);
   const batches = new Map(),
     labels = new Map(),
     unit = new T.BoxGeometry(),
@@ -168,6 +170,33 @@ export function busTerminal(scene, source, model, maps, refresh) {
     }
     o.material = glass.get(o.material);
   });
+  // Chamfered tread blocks run across the four grooves in each tyre.
+  const axles = model.bed ? [-4.734, 3.647, 5.052] : [-3.696, 3.438];
+  const tread = new T.InstancedMesh(
+    new T.BoxGeometry(),
+    new T.MeshStandardMaterial({ color: 0x272729, roughness: 0.86 }),
+    axles.length * 2 * 52 * 4,
+  );
+  const treadPart = new T.Object3D();
+  let id = 0;
+  for (const z of axles)
+    for (const side of [-1, 1])
+      for (let i = 0; i < 52; i++) {
+        const a = (i * Math.PI) / 26;
+        for (let rib = 0; rib < 4; rib++) {
+          treadPart.position.set(
+            side * (0.978 + rib * 0.071),
+            -0.68 + 0.536 * Math.cos(a),
+            z + 0.536 * Math.sin(a),
+          );
+          treadPart.scale.set(0.064, 0.009, 0.044);
+          treadPart.rotation.set(a, rib < 2 ? 0.29 : -0.29, 0);
+          treadPart.updateMatrix();
+          tread.setMatrixAt(id++, treadPart.matrix);
+        }
+      }
+  tread.receiveShadow = true;
+  group.add(tread);
   // Kerbside lay-by, asphalt carriageway, dashed lane lines and pedestrian crossing.
   block(0, road - 0.119, 0, 140, 0.21, 240, "#4e4b49", asphalt);
   block(-5.99, road + 0.087, 0, 8.06, 0.224, 94, "#b49e87");
@@ -298,16 +327,13 @@ export function busTerminal(scene, source, model, maps, refresh) {
         i === 0 ? ink : "#8e3923",
       );
       block(-7.145, 0.048, z, 0.616, 0.112, 4.932, cream);
-      for (let j = 0; j < 18; j++)
-        block(
-          -7.195,
-          0.212,
-          z - 2 + j * 0.234,
-          0.124,
-          0.231,
-          0.14,
-          ["#ae6533", "#e9b767", "#267268"][j % 3],
-        );
+      if (i === 0) {
+        for (const dz of [-1.1, 1.1]) {
+          block(-7.265, 0.36, dz, 0.087, 0.51, 0.68, ink, paint);
+          block(-7.216, 0.36, dz, 0.021, 0.442, 0.615, "#517a89", lit);
+          block(-7.122, 0.124, dz, 0.177, 0.023, 0.519, "#182737", metal);
+        }
+      } else block(-7.213, 1.283, z, 0.134, 0.035, 4.46, "#ffda83", lit);
       for (const k of [-1, 1])
         block(-7.308, 0.59, z + k * 1.46, 0.071, 1.32, 0.06, steel, metal);
     } else {
@@ -650,8 +676,8 @@ export function busTerminal(scene, source, model, maps, refresh) {
     group,
     yard,
     reflect(renderer) {
-      if (probe || !group.visible) return;
-      probe = new T.WebGLCubeRenderTarget(128, {
+      if (probe || !group.visible || !scene.background?.image) return;
+      probe = new T.WebGLCubeRenderTarget(256, {
         generateMipmaps: true,
         minFilter: T.LinearMipmapLinearFilter,
       });
@@ -675,7 +701,7 @@ export function busTerminal(scene, source, model, maps, refresh) {
           ].includes(m.name)
         ) {
           m.envMap = probe.texture;
-          m.envMapIntensity = m.name === "screen" ? 1.28 : 0.82;
+          m.envMapIntensity = m.name === "screen" ? 1.61 : 1.19;
           m.needsUpdate = true;
         }
     },
