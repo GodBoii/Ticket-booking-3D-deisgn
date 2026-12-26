@@ -36,8 +36,10 @@ export function build(scene, type, model, refresh, recliner, vehicleModel) {
     cabin = new T.Group(),
     roof = new T.Group(),
     upper = new T.Group(),
-    layers = [cabin, upper];
+    gallery = new T.Group(),
+    layers = [cabin, upper, gallery];
   scene.add(cabin, roof, upper, rear, bowl);
+  if (type === 7) scene.add(gallery);
   let parent = cabin;
   function part(
     g,
@@ -287,6 +289,45 @@ export function build(scene, type, model, refresh, recliner, vehicleModel) {
   }
   for (const s of model.seats) {
     parent = layers[s.deck];
+    if (type === 7 && s.deck) {
+      // Compact swivel seats face the centre of the screen.
+      const { x, y, z, yaw } = s;
+      const pad = (offset, h, w, height, d, color, seat = null) => {
+        curve(
+          x + Math.sin(yaw) * offset,
+          y + h,
+          z + Math.cos(yaw) * offset,
+          w,
+          height,
+          d,
+          color,
+          0,
+          yaw,
+          0,
+          satin,
+          seat,
+        );
+      };
+      cyl(x, y + 0.23, z, 0.31, 0.46, 0.31, "#422629", 0, 0, 0, metal);
+      pad(0, 0.48, 0.74, 0.2, 0.7, "#e32339", s);
+      pad(0.31, 0.81, 0.76, 0.83, 0.2, "#c41930", s);
+      pad(0.25, 1.09, 0.68, 0.24, 0.19, "#ee2841", s);
+      for (const k of [-1, 1])
+        curve(
+          x + k * 0.39 * Math.cos(yaw),
+          y + 0.64,
+          z - k * 0.39 * Math.sin(yaw),
+          0.09,
+          0.14,
+          0.64,
+          "#a26839",
+          0,
+          yaw,
+          0,
+          metal,
+        );
+      continue;
+    }
     if (type === 4 || type === 5 || type === 7) numberPlate(s);
     if (type !== 2)
       part(
@@ -358,6 +399,7 @@ export function build(scene, type, model, refresh, recliner, vehicleModel) {
     roof,
     upper,
     pieces,
+    gallery,
     setCurtain,
     berthLights: view.berthLights,
     dispose() {
