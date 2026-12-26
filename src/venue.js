@@ -1,15 +1,17 @@
+import { auditorium, stadium } from "./venueDetails";
+import { surface } from "./finishes";
 import * as T from "three";
 export function venue(v, t, model) {
   const { box, curve, photo, glow, top, base, canvas, sign, part, cyl, scene } =
     v;
   const dark = "#171a25",
     steel = "#535768",
-    warm = "#ffce8e",
-    red = "#741527";
+    warm = "#ffce8e";
   const cinema = t === 7,
     concert = t === 6,
     football = t === 4;
   const pitch = model.seats[model.cols].z - model.seats[0].z;
+  const floorSurface = surface(cinema ? "carpet" : "stone");
   const width = cinema ? 12.6 : 14;
   for (let r = 0; r < model.rows; r++) {
     const { z, y } = model.seats[r * model.cols];
@@ -20,12 +22,126 @@ export function venue(v, t, model) {
       width,
       y + 0.55,
       pitch + 0.004,
-      cinema ? "#32161f" : "#30303e",
+      cinema ? "#421b29" : "#777880",
+      0,
+      0,
+      0,
+      floorSurface,
     );
     for (let x of [0, width / 2 - 0.35, -width / 2 + 0.35]) {
-      box(x, y - 0.04, z - pitch / 2, 0.6, 0.04, 0.05, warm, 0, 0, 0, glow);
-      box(x, y - 0.107, z - pitch * 0.53, 0.66, 0.19, 0.24, steel);
+      box(
+        x,
+        y - 0.155,
+        z - pitch * 0.603,
+        0.65,
+        0.156,
+        pitch * 0.22,
+        cinema ? "#311524" : "#616269",
+        0,
+        0,
+        0,
+        floorSurface,
+      );
+      for (const j of [0, 1]) {
+        box(
+          x,
+          y - 0.076 * j,
+          z - pitch * (0.5 + 0.21 * j),
+          0.66,
+          0.022,
+          0.067,
+          cinema ? "#b78753" : "#f1c16e",
+          0,
+          0,
+          0,
+          v.metal,
+        );
+        for (const k of [-1, 1])
+          box(
+            x + k * 0.237,
+            y + 0.011 - 0.076 * j,
+            z - pitch * (0.5 + 0.21 * j),
+            0.123,
+            0.016,
+            0.025,
+            warm,
+            0,
+            0,
+            0,
+            glow,
+          );
+      }
+      if (!cinema && x !== 0) {
+        cyl(x, y + 0.481, z, 0.052, 0.98, 0.052, "#bbc4cf", 0, 0, 0, v.metal);
+        cyl(
+          x,
+          y + 0.95,
+          z,
+          0.062,
+          Math.hypot(pitch, 0.42),
+          0.062,
+          "#c5ccd2",
+          Math.atan2(pitch, 0.42),
+          0,
+          0,
+          v.metal,
+        );
+        cyl(x, y + 0.04, z, 0.168, 0.053, 0.168, steel, 0, 0, 0, v.metal);
+      }
     }
+  }
+  if (!concert) {
+    const back = model.seats.at(-1),
+      edge = back.z + pitch * 0.5;
+    const rail = cinema ? "#aa7b48" : "#acb8c0";
+    for (let i = -6; i <= 6; i++) {
+      const x = (i * (width - 0.28)) / 12;
+      cyl(x, back.y + 0.55, edge, 0.045, 1.1, 0.045, rail, 0, 0, 0, v.metal);
+      cyl(
+        x,
+        back.y + 0.039,
+        edge,
+        0.135,
+        0.069,
+        0.135,
+        steel,
+        0,
+        0,
+        0,
+        v.metal,
+      );
+    }
+    for (const h of [0.36, 0.7, 1.1])
+      cyl(
+        0,
+        back.y + h,
+        edge,
+        0.048,
+        width,
+        0.048,
+        rail,
+        0,
+        0,
+        Math.PI / 2,
+        v.metal,
+      );
+    for (const k of [-1, 1]) {
+      box(
+        k * (width / 2 - 0.15),
+        back.y / 2 - 0.28,
+        edge + 0.035,
+        0.24,
+        back.y + 0.55,
+        0.14,
+        steel,
+        0,
+        0,
+        0,
+        v.metal,
+      );
+    }
+    for (let j = 0; j <= back.y; j += 0.48)
+      box(0, j - 0.24, edge + 0.018, width, 0.021, 0.031, steel);
   }
   if (cinema || concert) {
     const festival = concert
@@ -68,41 +184,7 @@ export function venue(v, t, model) {
       cinema ? photo(1) : festival,
     );
     if (cinema) {
-      for (let k of [-1, 1]) {
-        for (let i = 0; i < 38; i++)
-          cyl(
-            k * (5.17 + i * 0.04),
-            3.4,
-            Z + 0.12 + Math.sin(i) * 0.09,
-            0.18,
-            7,
-            0.18,
-            i % 2 ? red : "#521122",
-          );
-        for (let i = 0; i < 10; i++) {
-          const z = i * 1.96 - 10;
-          curve(
-            k * 6.5,
-            3.6,
-            z,
-            0.47,
-            8.4,
-            1.94,
-            i % 2 ? "#381e27" : "#462631",
-          );
-          box(k * 6.23, 4.3, z, 0.16, 0.41, 0.27, warm, 0, 0, 0, glow);
-          if (i % 2 === 0) {
-            const lamp = new T.PointLight(0xffad58, 4, 3);
-            lamp.position.set(k * 5.94, 4.2, z);
-            scene.add(lamp);
-          }
-        }
-      }
-      top();
-      box(0, 4, 7.5, 13, 9, 0.37, dark);
-      top();
-      box(0, 8, 0, 14, 0.4, 25, dark);
-      base();
+      auditorium(v);
     } else {
       box(0, 6, Z - 2, 39, 15, 0.41, dark);
       box(0, 0.18, Z + 2, 22, 0.8, 6, dark);
@@ -187,7 +269,20 @@ export function venue(v, t, model) {
   const distance = football ? 43 : concert ? 16 : 17;
   const a = football ? 58 : concert ? 22 : 20,
     b = football ? 38 : concert ? 13 : 12;
-  box(0, -1.5, -distance, 2 * a + 32, 1, 2 * b + 32, "#141722");
+  if (!concert) stadium(v, football, distance, a, b, model.section);
+  box(
+    0,
+    -1.5,
+    -distance,
+    2 * a + 32,
+    1,
+    2 * b + 32,
+    football ? "#245832" : "#102751",
+    0,
+    0,
+    0,
+    floorSurface,
+  );
   if (!football && !concert) {
     top();
     box(0, 9.2, -distance, 4.8, 2.5, 4.8, "#080b16");
@@ -238,7 +333,7 @@ export function venue(v, t, model) {
       h = football ? 68 : 15;
     const floor = canvas(2048, 1200, (ctx, W, H) => {
       ctx.scale(W / w, H / h);
-      ctx.fillStyle = football ? "#268548" : "#daa268";
+      ctx.fillStyle = football ? "#388036" : "#daa268";
       ctx.fillRect(0, 0, w, h);
       for (let i = 0; i < (football ? 14 : 92); i++) {
         ctx.fillStyle = i % 2 ? "#ffffff19" : "#1500000a";
@@ -249,7 +344,7 @@ export function venue(v, t, model) {
           h,
         );
       }
-      for (let i = 0; i < 30000; i++) {
+      for (let i = 0; i < 125000; i++) {
         ctx.fillStyle = Math.random() > 0.5 ? "#ffffff18" : "#00000014";
         ctx.fillRect(
           Math.random() * w,
@@ -257,6 +352,18 @@ export function venue(v, t, model) {
           football ? 0.17 : 0.16,
           football ? 0.13 : 0.009,
         );
+      }
+      if (!football) {
+        for (let i = 0; i < 92; i++)
+          for (let j = 0; j < 13; j++) {
+            ctx.fillStyle = (i + j) % 3 ? "#69371319" : "#ffeba62b";
+            ctx.fillRect(
+              (i * w) / 92,
+              (j + (i % 3) * 0.3) * 1.32,
+              w / 92 - 0.008,
+              1.303,
+            );
+          }
       }
       ctx.lineWidth = football ? 0.19 : 0.08;
       ctx.strokeStyle = "#fff";
@@ -276,6 +383,11 @@ export function venue(v, t, model) {
         if (football) {
           ctx.strokeRect(x, h / 2 - 20, k * 16.5, 40);
           ctx.strokeRect(x, h / 2 - 9, k * 5.5, 18);
+          ring(x + k * 11, h / 2, 0.19);
+          const angle = k > 0 ? 0 : Math.PI;
+          ctx.beginPath();
+          ctx.arc(x + k * 11, h / 2, 9.15, angle - 0.924, angle + 0.924);
+          ctx.stroke();
         } else {
           ctx.fillStyle = "#153878";
           ctx.fillRect(x, 5.05, k * 5.8, 4.9);
@@ -285,37 +397,60 @@ export function venue(v, t, model) {
         }
       }
     });
-    box(0, -0.87, -distance, w, 0.08, h, "white", 0, 0, 0, floor);
+    const finish = surface(football ? "carpet" : "vinyl");
+    finish.map = floor.map;
+    floor.dispose();
+    box(0, -0.87, -distance, w, 0.08, h, "white", 0, 0, 0, finish);
+    const backboard =
+      !football &&
+      new T.MeshStandardMaterial({
+        transparent: true,
+        opacity: 0.31,
+        roughness: 0.15,
+        depthWrite: false,
+      });
     for (let k of [-1, 1]) {
       const X = (k * w) / 2;
       if (football) {
         for (let j of [-1, 1])
           box(X, 0.4, -distance + j * 3.66, 0.15, 2.45, 0.15, "white");
         box(X, 1.64, -distance, 0.16, 0.15, 7.5, "white");
-        for (let i = 0; i <= 20; i++)
+        for (let i = 0; i <= 40; i++)
           box(
             X + k * 1.3,
             0.41,
-            -distance - 3.65 + i * 0.365,
-            0.035,
+            -distance - 3.65 + i * 0.1825,
+            0.012,
             2.4,
-            0.035,
+            0.012,
             "white",
           );
-        for (let i = 0; i <= 8; i++)
+        for (let i = 0; i <= 16; i++)
           box(
             X + k * 1.3,
-            -0.8 + i * 0.3,
+            -0.8 + i * 0.15,
             -distance,
-            0.035,
-            0.035,
+            0.012,
+            0.012,
             7.3,
             "white",
           );
       } else {
         box(X + k * 0.6, 0.9, -distance, 0.43, 3.5, 0.44, "#143859");
         box(X - k * 0.3, 2.65, -distance, 2, 0.22, 0.25, steel);
-        box(X - k * 1.25, 2.74, -distance, 0.08, 1.05, 1.82, "#ededed");
+        box(
+          X - k * 1.25,
+          2.74,
+          -distance,
+          0.08,
+          1.05,
+          1.82,
+          "#bddbee",
+          0,
+          0,
+          0,
+          backboard,
+        );
         part(
           new T.TorusGeometry(0.25, 0.028, 8, 28),
           X - k * 1.52,
@@ -327,7 +462,6 @@ export function venue(v, t, model) {
           "#ff480d",
           1.57,
         );
-        cyl(X - k * 1.52, 2.04, -distance, 0.4, 0.38, 0.4, "white");
       }
     }
   }
@@ -342,11 +476,17 @@ export function venue(v, t, model) {
     for (let row = 0; row < (football ? 24 : 15); row++) {
       const dist = (along ? b : a) + row * 0.75,
         y = row * 0.46;
-      const block = (p, dy, W, H, D, material, color, soft = false) => {
-        if (near && Math.abs(p) < 7.5 + W / 2 && row < 14) return;
-        const x = along ? p : k * dist,
-          z = -distance + (along ? k * dist : p);
-        (soft ? curve : box)(
+      const block = (p, dy, W, H, D, material, color, setback = 0) => {
+        if (near && row < 14 && Math.abs(p) < 7.05 + W / 2) {
+          const clipped = Math.abs(p) + W / 2 - 7.05;
+          if (clipped <= 0) return;
+          p = Math.sign(p) * (7.05 + clipped / 2);
+          W = clipped;
+        }
+        const offset = dist + setback;
+        const x = along ? p : k * offset,
+          z = -distance + (along ? k * offset : p);
+        box(
           x,
           y + dy,
           z,
@@ -362,13 +502,27 @@ export function venue(v, t, model) {
       };
       const n = Math.floor((span + row * 0.75) / 0.65);
       for (let j = -n; j <= n; j++) {
-        if (j % 16 === 0) continue;
+        if (j % 16 === 0) {
+          block(j * 0.65, 0.013, 0.62, 0.03, 0.72, floorSurface, "#aaabae");
+          block(j * 0.65, 0.032, 0.62, 0.012, 0.054, glow, "#f3cf89");
+          continue;
+        }
+        if (!concert)
+          block(
+            j * 0.65,
+            0.198,
+            0.55,
+            0.121,
+            0.59,
+            undefined,
+            football ? "#761227" : "#133d64",
+          );
         block(
           j * 0.65,
           0.46,
           0.55,
-          0.75,
-          0.4,
+          0.63,
+          concert ? 0.4 : 0.143,
           undefined,
           football
             ? row % 2
@@ -377,13 +531,14 @@ export function venue(v, t, model) {
             : concert
               ? "#33264c"
               : "#174d88",
+          concert ? 0 : 0.244,
         );
       }
       for (let j = -n; j < n; j += 16) {
         const cells = Math.min(n - j, 16),
           mid = (j + cells / 2) * 0.65;
         block(mid, -0.21, cells * 0.65, 0.49, 0.78, undefined, dark);
-        if (row === 10 || row === 0)
+        if (row === 0 || row === 10)
           block(mid, 0.28, cells * 0.65, 0.93, 0.86, sign, "white");
       }
     }
