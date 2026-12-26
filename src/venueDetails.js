@@ -1,3 +1,4 @@
+import { stands } from "./stands";
 import { courtLights, theatreLights } from "./venueLighting";
 import * as T from "three";
 import { surface } from "./finishes";
@@ -6,7 +7,7 @@ export function auditorium(v) {
   const { box, curve, cyl, top, base, canvas, glow, metal, scene } = v;
   const brass = "#ca995c",
     black = "#100e17",
-    velvet = surface("fabric");
+    velvet = v.scan("velour_velvet");
   const exit = canvas(256, 92, (c) => {
     c.fillStyle = "#077855";
     c.fillRect(0, 0, 256, 92);
@@ -16,6 +17,142 @@ export function auditorium(v) {
   });
   theatreLights(v);
   const speaker = surface("floor");
+  const oak = v.scan("teak_veneer", true);
+  const perforation = canvas(256, 256, (c) => {
+    c.fillStyle = "#66636a";
+    c.fillRect(0, 0, 256, 256);
+    c.fillStyle = "#13111a";
+    for (let y = 0; y < 32; y++)
+      for (let x = 0; x < 32; x++) {
+        c.beginPath();
+        c.arc(x * 8 + 2 + (y % 2) * 4, y * 8 + 4, 2.6, 0, Math.PI * 2);
+        c.fill();
+      }
+  });
+  speaker.map = perforation.map;
+  speaker.map.wrapS = speaker.map.wrapT = T.RepeatWrapping;
+  speaker.map.repeat.set(3, 4);
+  perforation.dispose();
+  // Three-sided proscenium, fluted timber wings and an illuminated stage lip.
+  for (const k of [-1, 1]) {
+    for (let j = 0; j < 4; j++) {
+      const edge = 5.04 + j * 0.068;
+      box(
+        k * edge,
+        3.62,
+        -10.913 - j * 0.023,
+        0.061,
+        5.84 + j * 0.15,
+        0.118,
+        j === 1 ? brass : "#16141b",
+        0,
+        0,
+        0,
+        j === 1 ? metal : velvet,
+      );
+      box(
+        0,
+        3.6 + k * (2.85 + j * 0.066),
+        -10.92 - j * 0.02,
+        10.35 + j * 0.13,
+        0.058,
+        0.121,
+        j === 1 ? brass : "#17151a",
+        0,
+        0,
+        0,
+        j === 1 ? metal : velvet,
+      );
+    }
+    for (let j = 0; j < 9; j++) {
+      box(
+        k * (5.375 + j * 0.095),
+        3.82,
+        -10.41 + j * 0.114,
+        0.078,
+        7.54,
+        0.109,
+        j % 3 ? "#74422e" : "#a36b43",
+        0,
+        -k * 0.49,
+        0,
+        oak,
+      );
+    }
+    for (let j = 0; j < 7; j++) {
+      const z = -3.8 + j * 1.42;
+      box(
+        k * 6.115,
+        1.78 + j * 0.29,
+        z,
+        0.115,
+        0.064,
+        1.406,
+        brass,
+        0,
+        0,
+        0,
+        metal,
+      );
+      for (let n = 0; n < 8; n++)
+        box(
+          k * 6.164,
+          0.87 + j * 0.29,
+          z - 0.619 + n * 0.177,
+          0.111,
+          1.76,
+          0.151,
+          "#683e31",
+          0,
+          0,
+          0,
+          oak,
+        );
+    }
+  }
+  for (let j = 0; j < 3; j++) {
+    box(
+      0,
+      0.118 + j * 0.114,
+      -9.425 - j * 0.29,
+      10.43,
+      0.046,
+      0.037,
+      "#764531",
+      0,
+      0,
+      0,
+      oak,
+    );
+    box(
+      0,
+      0.097 + j * 0.114,
+      -9.402 - j * 0.29,
+      10.28,
+      0.012,
+      0.009,
+      "#ffad47",
+      0,
+      0,
+      0,
+      glow,
+    );
+  }
+  for (let i = 0; i < 15; i++)
+    box(
+      0,
+      6.72 + i * 0.077,
+      -10.83,
+      10.78,
+      0.054,
+      0.104,
+      i % 3 ? "#492d26" : "#744631",
+      0,
+      0,
+      0,
+      oak,
+    );
+
   for (const k of [-1, 1]) {
     for (let i = 0; i < 46; i++) {
       const x = k * (5.08 + i * 0.032);
@@ -44,7 +181,7 @@ export function auditorium(v) {
           0.13,
           7.9,
           0.593,
-          j === 1 ? "#50212d" : "#381b27",
+          j === 1 ? "#42363d" : "#292530",
           0,
           0,
           0,
@@ -101,7 +238,21 @@ export function auditorium(v) {
             0,
             glow,
           );
-        const light = new T.PointLight(0xff9044, 6.4, 4.2);
+        for (const dy of [-0.529, 0.529])
+          box(
+            k * 6.024,
+            4.12 + dy,
+            z,
+            0.23,
+            0.089,
+            0.356,
+            "#97633d",
+            0,
+            0,
+            0,
+            metal,
+          );
+        const light = new T.PointLight(0xffa253, 8.6, 4.8);
         light.position.set(k * 5.84, 4.12, z);
         scene.add(light);
       }
@@ -134,6 +285,51 @@ export function auditorium(v) {
   box(0, 5.65, 7.17, 3, 0.69, 0.21, "#2a2b35");
   cyl(0, 5.65, 7.04, 0.2, 0.16, 0.2, "#edf6ff", 1.57, 0, 0, glow);
   box(0, 8.2, 0, 14, 0.38, 25, black);
+  for (let bay = 0; bay < 4; bay++) {
+    const w = 9.65 - bay * 1.03,
+      d = 15.2 - bay * 1.17;
+    for (const k of [-1, 1]) {
+      box(
+        k * w * 0.5,
+        7.729 + bay * 0.035,
+        -1.41,
+        0.129,
+        0.183,
+        d,
+        "#473835",
+        0,
+        0,
+        0,
+        oak,
+      );
+      box(
+        k * (w * 0.5 - 0.07),
+        7.75 + bay * 0.035,
+        -1.41,
+        0.014,
+        0.035,
+        d,
+        bay % 2 ? brass : "#fcad56",
+        0,
+        0,
+        0,
+        bay % 2 ? metal : glow,
+      );
+      box(
+        0,
+        7.729 + bay * 0.035,
+        -1.41 + k * d * 0.5,
+        w,
+        0.183,
+        0.131,
+        "#573a2e",
+        0,
+        0,
+        0,
+        oak,
+      );
+    }
+  }
   for (let j = -5; j <= 3; j++) {
     box(0, 7.94, 2 * j, 12.4, 0.16, 1.94, "#24212c", 0, 0, 0, velvet);
     for (const k of [-1, 1]) {
@@ -156,9 +352,9 @@ export function auditorium(v) {
   base();
 }
 
-export function stadium(v, football, distance, a, b, section) {
+export function stadium(v, football, distance, a, b, section, concrete) {
   const { box, cyl, metal, canvas, glow, part } = v;
-  const height = football ? 15 : 11;
+
   const steel = "#acb5bf",
     dark = "#1d2531";
   const ribbon = canvas(1024, 96, (c) => {
@@ -175,79 +371,7 @@ export function stadium(v, football, distance, a, b, section) {
       66,
     );
   });
-  for (let side = 0; side < 4; side++) {
-    if (side === [1, 3, 0, 2][section]) v.rear();
-    else v.bowl();
-    const along = side < 2,
-      k = side % 2 ? 1 : -1,
-      span = (along ? a : b) + (football ? 16 : 10),
-      reach = (along ? b : a) + (football ? 16 : 10);
-    const block = (u, y, r, w, h, d, color, m, tilt = 0) =>
-      box(
-        along ? u : k * r,
-        y,
-        -distance + (along ? k * r : u),
-        along ? w : d,
-        h,
-        along ? d : w,
-        color,
-        along ? -tilt : 0,
-        0,
-        along ? 0 : tilt,
-        m,
-      );
-    const count = Math.ceil(span / 4);
-    for (let i = -count; i < count; i++) {
-      const u = ((i + 0.5) * span) / count,
-        w = span / count;
-      block(u, height - 2, reach + 2, w, 3.15, 0.4, dark);
-      block(
-        u,
-        height - 2,
-        reach + 1.75,
-        w - 0.18,
-        1.88,
-        0.15,
-        i % 3 ? "#425365" : "#b59972",
-        metal,
-      );
-      block(u, height - 3.26, reach + 1.5, w, 0.63, 0.32, "white", ribbon);
-      block(u, height, reach - 3, w, 0.22, 7, "#535969", metal);
-      for (let j = 0; j < 4; j++) {
-        const p = u + ((j - 1.5) * w) / 4;
-        block(
-          p,
-          height - 0.68,
-          reach - 5,
-          1.38,
-          0.078,
-          0.086,
-          steel,
-          metal,
-          j % 2 ? 0.76 : -0.76,
-        );
-      }
-      for (const y of [height - 0.22, height - 1.15])
-        block(u, y, reach - 5, w, 0.093, 0.128, steel, metal);
-      block(u, height - 0.63, reach - 4, 0.13, 0.16, 6.4, steel, metal);
-      if (i % 2 === 0) {
-        block(u, height - 1.38, reach - 5, 2.81, 0.7, 0.34, dark);
-        for (let j = -4; j <= 4; j++)
-          for (let row of [-1, 1])
-            block(
-              u + j * 0.298,
-              height - 1.38 + row * 0.145,
-              reach - 5.19,
-              0.224,
-              0.223,
-              0.09,
-              "#fffde9",
-              glow,
-            );
-      }
-    }
-  }
-  v.bowl();
+  stands(v, football, distance, a, b, section, concrete, ribbon);
   if (!football) {
     courtLights(v.bowlGroup, distance);
     v.top();
@@ -328,11 +452,13 @@ export function stadium(v, football, distance, a, b, section) {
       c.fillText("HOME   0 – 0   AWAY", 512, 235);
     });
     for (const k of [-1, 1]) {
-      box(0, 15.4, -distance + k * 50, 18, 6.7, 0.57, dark);
+      if ((k === 1 && section === 0) || (k === -1 && section === 2)) v.rear();
+      else v.bowl();
+      box(0, 16.6, -distance + k * 53, 18, 6.7, 0.57, dark);
       box(
         0,
-        15.4,
-        -distance + k * 49.68,
+        16.6,
+        -distance + k * 52.68,
         17.4,
         6,
         0.045,
@@ -343,8 +469,8 @@ export function stadium(v, football, distance, a, b, section) {
         score,
       );
       for (const j of [-1, 1]) {
-        const x = j * 62,
-          z = -distance + k * 42;
+        const x = j * 61,
+          z = -distance + k * 39;
         cyl(x, 16, z, 0.51, 20, 0.51, steel, 0, 0, 0, metal);
         box(x, 25, z, 8, 4, 0.48, dark, 0, -j * k * 0.68);
         for (let r = -2; r <= 2; r++)
@@ -366,6 +492,7 @@ export function stadium(v, football, distance, a, b, section) {
       }
     }
   }
+  v.bowl();
   // Low perimeter boards and technical areas leave the first row clear.
   for (const k of [-1, 1]) {
     const edge = football ? 36 : 9;
