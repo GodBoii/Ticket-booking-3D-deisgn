@@ -50,7 +50,7 @@ function windowPanel() {
 export function airCabin(v, model, aircraft) {
   const { box, curve, cyl, part, metal, glow, top, base, canvas } = v;
   const len = (model.rows * pitch) / 2;
-  v.fabric = surface("fabric");
+  v.fabric = v.scan("velour_velvet");
   v.safety = canvas(512, 172, (c) => {
     c.fillStyle = "#fff2d8";
     c.fillRect(0, 0, 512, 172);
@@ -64,12 +64,34 @@ export function airCabin(v, model, aircraft) {
     c.fillText("VISTA AIR", 23, 108);
   });
   const carpet = surface("carpet");
+  v.glassCover = new T.MeshPhysicalMaterial({
+    transparent: true,
+    opacity: 0.106,
+    depthWrite: false,
+    roughness: 0.12,
+    clearcoat: 1,
+    metalness: 0.16,
+  });
   v.flightScreen = canvas(768, 432, (c, w, h) => {
     const gradient = c.createLinearGradient(0, 0, w, h);
     gradient.addColorStop(0, "#0a182d");
     gradient.addColorStop(1, "#155277");
     c.fillStyle = gradient;
     c.fillRect(0, 0, w, h);
+    for (let n = 0; n < 15; n++) {
+      c.beginPath();
+      for (let i = 0; i <= 60; i++)
+        c.lineTo(
+          (i * w) / 60,
+          64 +
+            n * 18 +
+            Math.sin(i * 0.155 + n * 0.094) * 33 +
+            Math.cos(i * 0.38 - n * 0.08) * 7,
+        );
+      c.lineWidth = 1.5;
+      c.strokeStyle = "rgba(129,205,224,.135)";
+      c.stroke();
+    }
     c.fillStyle = "#e7f6ff";
     c.font = "bold italic 32px Arial";
     c.fillText("VISTA AIR", 44, 61);
@@ -325,7 +347,7 @@ export function airCabin(v, model, aircraft) {
 }
 
 export function airSeat(
-  { curve, box, flightScreen, metal, fabric, safety },
+  { curve, box, flightScreen, metal, fabric, safety, glassCover, cyl },
   s,
 ) {
   const { x, z, premium } = s;
@@ -414,6 +436,37 @@ export function airSeat(
     0,
     flightScreen,
   );
+  box(
+    x,
+    1.044,
+    z + 0.36,
+    0.338,
+    0.189,
+    0.002,
+    "#87bcd9",
+    0.122,
+    0,
+    0,
+    glassCover,
+  );
+  for (const k of [-1, 1]) {
+    for (const y of [0.701, 0.824])
+      cyl(
+        x + k * 0.173,
+        y,
+        z + 0.333 + (y - 0.76) * 0.121,
+        0.012,
+        0.011,
+        0.012,
+        "#746d68",
+        1.57,
+        0,
+        0,
+        metal,
+      );
+    curve(x + k * 0.17, 0.873, z + 0.34, 0.026, 0.012, 0.013, "#20252f");
+    box(x + k * 0.058, 0.933, z + 0.345, 0.017, 0.004, 0.003, "#84929e");
+  }
   curve(x, 0.767, z + 0.301, 0.379, 0.218, 0.036, steel, 0.122);
   curve(x, 0.767, z + 0.311, 0.365, 0.207, 0.035, "#dfe3e6", 0.122);
   curve(x, 0.87, z + 0.34, 0.071, 0.032, 0.019, steel, 0.122);
