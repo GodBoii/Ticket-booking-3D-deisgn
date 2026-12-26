@@ -107,6 +107,7 @@ export function build(scene, type, model, refresh, recliner, vehicleModel) {
     );
   });
   const view = {
+    refresh,
     scan: (name, alongZ) => scanned(name, refresh, textures, alongZ),
     bowlGroup: bowl,
     box,
