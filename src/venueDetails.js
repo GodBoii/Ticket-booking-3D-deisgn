@@ -1,3 +1,4 @@
+import { courtLights, theatreLights } from "./venueLighting";
 import * as T from "three";
 import { surface } from "./finishes";
 
@@ -13,6 +14,7 @@ export function auditorium(v) {
     c.font = "bold 64px Arial";
     c.fillText("EXIT →", 20, 69);
   });
+  theatreLights(v);
   const speaker = surface("floor");
   for (const k of [-1, 1]) {
     for (let i = 0; i < 46; i++) {
@@ -124,7 +126,7 @@ export function auditorium(v) {
   box(0, 3.7, -11.47, 14, 8.6, 0.32, black);
   for (let j = 0; j < 3; j++)
     box(0, 0.08 + j * 0.114, -10.1 - j * 0.29, 10.55, 0.151, 1.32, black);
-  const wash = new T.PointLight(0xa6caff, 54, 14);
+  const wash = new T.PointLight(0xa6caff, 21, 14);
   wash.position.set(0, 3, -9.3);
   scene.add(wash);
   top();
@@ -247,6 +249,7 @@ export function stadium(v, football, distance, a, b, section) {
   }
   v.bowl();
   if (!football) {
+    courtLights(v.bowlGroup, distance);
     v.top();
     for (let j = -6; j <= 6; j++) {
       for (const dy of [0, 1.1])
