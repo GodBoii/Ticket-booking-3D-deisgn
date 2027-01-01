@@ -33,12 +33,30 @@ export function parseRoute(hash) {
   return { page, type, section };
 }
 
-// Hash paths work from a static build, including a refreshed deep link.
+// Keep old hash links readable and use the folder as the category landing page.
+export function currentPath() {
+  return (
+    location.hash.slice(1) ||
+    location.pathname.replace(/\/(index\.html)?$/, "") ||
+    "/"
+  );
+}
+
+export function siteUrl(path) {
+  const name = path.split("/")[1];
+  const folder = categories.includes(name) ? "/" + name + "/" : "/";
+  return path === "/" || path + "/" === folder ? folder : folder + "#" + path;
+}
+
 export function navigate(path, { replace = false, ...state } = {}) {
-  const hash = "#" + path;
-  if (location.hash === hash && !replace) return;
-  const from = replace ? history.state?.from : location.hash || "#/";
-  history[replace ? "replaceState" : "pushState"]({ ...state, from }, "", hash);
+  const current = currentPath();
+  if (current === path && !replace) return;
+  const from = replace ? history.state?.from : "#" + current;
+  history[replace ? "replaceState" : "pushState"](
+    { ...state, from },
+    "",
+    siteUrl(path),
+  );
   window.dispatchEvent(new Event("seatly-route"));
 }
 export function returnTo(fallback = "/") {
