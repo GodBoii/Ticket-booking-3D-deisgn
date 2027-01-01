@@ -1,164 +1,35 @@
-export const types = [
-  "Flights",
-  "Trains",
-  "Buses",
-  "Ferries",
-  "Football",
-  "Basketball",
-  "Concerts",
-  "Cinema",
+import flights from "../flights/site.js";
+import trains from "../trains/site.js";
+import buses from "../buses/site.js";
+import ferries from "../ferries/site.js";
+import football from "../football/site.js";
+import basketball from "../basketball/site.js";
+import concerts from "../concerts/site.js";
+import cinema from "../cinema/site.js";
+
+// These positions are part of the stored ticket and seat inventory format.
+const sites = [
+  flights,
+  trains,
+  buses,
+  ferries,
+  football,
+  basketball,
+  concerts,
+  cinema,
 ];
-export const trips = [
-  ["Bengaluru → Goa", "Delhi → Mumbai", "Mumbai → Bengaluru"],
-  ["Mumbai → Pune", "New Delhi → Varanasi", "Chennai → Mysuru"],
-  ["Bengaluru → Goa", "Hyderabad → Bengaluru", "Pune → Mumbai"],
-  ["Mumbai → Mandwa", "Kochi → Vypin", "Port Blair → Havelock"],
-  ["Mumbai vs Goa", "Bengaluru vs Chennai", "Kolkata vs Mumbai"],
-  ["Falcons vs Ravens", "Tigers vs Royals", "Rockets vs Lions"],
-  ["Neon Horizon", "Midnight Echoes", "The Satellites"],
-  ["Beyond the Sky", "Alpine Rush", "Last Light"],
-];
-export const places = [
-  "Vista Air · A320",
-  "Vande Bharat · AC Chair",
-  "Malabar Travels · AC Sleeper",
-  "Marina Express · Main deck",
-  "Crescent Stadium",
-  "Harbour Arena",
-  "Pulse Arena · Centre block",
-  "Studio One · Dolby Atmos",
-];
-export const schedules = [
-  ["07:15", "13:30", "19:45"],
-  ["06:00", "12:15", "17:30"],
-  ["18:10", "20:45", "22:30"],
-  ["08:30", "11:45", "16:30"],
-  ["18:00"],
-  ["19:30"],
-  ["20:00"],
-  ["11:00", "15:30", "21:30"],
-];
+export const types = sites.map((site) => site.name);
+export const trips = sites.map((site) => site.trips);
+export const places = sites.map((site) => site.place);
+export const schedules = sites.map((site) => site.schedule);
+export const services = Object.fromEntries(
+  sites.flatMap((site, i) => (site.services ? [[i, site.services]] : [])),
+);
+
 export function day(add = 0) {
   const d = new Date(Date.now() + 19800000 + 86400000 * add);
   return d.toISOString().slice(0, 10);
 }
-export const services = {
-  3: [
-    {
-      name: "Passenger ferry",
-      title: "Marina Express",
-      description: "Main deck · 60 seats",
-      rows: 10,
-      cols: 6,
-      fare: 390,
-    },
-    {
-      name: "Twin-hull catamaran",
-      title: "Coral Swift",
-      description: "Panoramic cabin · 48 seats",
-      rows: 8,
-      cols: 6,
-      fare: 540,
-    },
-    {
-      name: "Motor launch",
-      title: "Konkan Pearl",
-      description: "Open sides · 32 seats",
-      rows: 8,
-      cols: 4,
-      fare: 450,
-    },
-  ],
-  1: [
-    {
-      name: "Express train",
-      title: "Vande Bharat",
-      description: "AC chair car · Executive class",
-      image: 0,
-      model: "vande",
-      landscape: 0,
-    },
-    {
-      name: "Local train",
-      title: "Mumbai Local",
-      description: "Suburban · Second class",
-      image: 1,
-      model: "suburban",
-      landscape: 1,
-      routes: ["Churchgate → Virar", "CSMT → Thane", "Dadar → Kalyan"],
-      times: ["06:20", "08:42", "10:05", "12:38", "15:12", "18:05", "20:14"],
-    },
-  ],
-  2: [
-    {
-      name: "Private bus",
-      title: "Malabar Travels",
-      description: "AC sleeper · Upper & lower berths",
-      image: 3,
-      model: "coach",
-      landscape: 3,
-    },
-    ...[
-      [
-        "lal-pari",
-        "Lal Pari",
-        "Classic non-AC",
-        "Ordinary",
-        5,
-        [190, 160, 105],
-        "#733e2a",
-      ],
-      [
-        "parivartan",
-        "Parivartan",
-        "Non-AC",
-        "Non-AC",
-        4,
-        [230, 195, 125],
-        "#315f75",
-      ],
-      [
-        "shivshahi",
-        "Shivshahi",
-        "AC",
-        "AC seater",
-        4,
-        [345, 295, 210],
-        "#8a3042",
-      ],
-      [
-        "shivneri",
-        "Shivneri",
-        "Premium AC",
-        "Premium AC",
-        4,
-        [540, 480, 335],
-        "#1b5283",
-      ],
-      [
-        "electric",
-        "Electric",
-        "Electric AC",
-        "Electric AC",
-        4,
-        [420, 360, 245],
-        "#255295",
-      ],
-    ].map(([model, title, category, tier, cols, prices, colour]) => ({
-      name: "Government bus",
-      model,
-      title,
-      category,
-      tier,
-      cols,
-      prices,
-      colour,
-      description: category + " · 2+" + (cols - 2) + " seating",
-      routes: ["Mumbai → Pune", "Pune → Nashik", "Pune → Satara"],
-      times: ["06:30", "09:15", "12:30", "16:45", "19:20"],
-    })),
-  ],
-};
 // Older tickets predate the MSRTC fleet and stored only a route index.
 export function ticketDetails(ticket) {
   if (ticket.type === 2 && ticket.section === 1 && !ticket.operator) {
