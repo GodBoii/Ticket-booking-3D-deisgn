@@ -19,8 +19,8 @@ try {
     });
     const click = (name) =>
       p.getByRole("button", { name, exact: true }).click();
-    await p.goto(process.env.SEATLY_URL || "http://127.0.0.1:4826");
-    await click("Buses");
+    await p.goto(process.env.SEATLY_URL || "http://127.0.0.1:4828");
+    await click("Switch bus");
     await p.waitForTimeout(440);
     const check = async (title) => {
       await p.waitForTimeout(660);
