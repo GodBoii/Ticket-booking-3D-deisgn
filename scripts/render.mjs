@@ -1,4 +1,4 @@
-import { services } from "../src/data.js";
+import { services } from "../buses/src/data.js";
 // Export the actual WebGL view at 1600 x 1000 without the interface.
 import { chromium } from "playwright";
 import { mkdir } from "node:fs/promises";
@@ -20,7 +20,7 @@ try {
   p.on("console", (m) => {
     if (m.type() === "error") errors.push(m.text());
   });
-  await p.goto(process.env.SEATLY_URL || "http://127.0.0.1:4826");
+  const openSite = (type) => p.goto("http://127.0.0.1:" + (4826 + type));
   const click = (name) => p.getByRole("button", { name, exact: true }).click();
   const snap = async (name) => {
     await p.waitForTimeout(800);
@@ -39,7 +39,8 @@ try {
     ...services[2].slice(1).map(({ model }, i) => [2, i + 1, model]),
     [2, 0, "private-sleeper"],
   ]) {
-    await p.locator(".card").nth(type).click();
+    await openSite(type);
+    if (type) await click(type === 1 ? "Switch train" : "Switch bus");
     if (type === 2 && i > 0) {
       const title = services[2][i].title;
       await click("Show " + title);
@@ -62,7 +63,8 @@ try {
     assert.equal(result.lost, false);
     console.log(name, result.renderer);
     await click("Toggle fullscreen");
-    await click("Exterior");
+    if (await p.getByRole("button", { name: "Exterior", exact: true }).count())
+      await click("Exterior");
     await snap(type === 0 ? name + "-exterior" : name);
     await click("Choose seats");
     await snap(name + "-layout");
@@ -125,7 +127,8 @@ try {
     console.log(name);
   }
   await p.setViewportSize({ width: 390, height: 844 });
-  await click("Trains");
+  await openSite(1);
+  await click("Switch train");
   await p.locator(".services button").last().click();
   await click("Quick pick");
   await click("Next seat");
