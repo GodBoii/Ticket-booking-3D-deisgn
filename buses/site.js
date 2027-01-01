@@ -1,4 +1,6 @@
 export default {
+  type: 2,
+  port: 4828,
   name: "Buses",
   trips: ["Bengaluru → Goa", "Hyderabad → Bengaluru", "Pune → Mumbai"],
   place: "Malabar Travels · AC Sleeper",
