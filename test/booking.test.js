@@ -1,31 +1,22 @@
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
-import { once } from "node:events";
-import {
-  adjacent,
-  day,
-  layout,
-  schedules,
-  slotKey,
-  types,
-  services,
-  ticketDetails,
-} from "../src/data.js";
-let server, url;
+import { sites, startSite } from "../scripts/projects.mjs";
+const data = await Promise.all(
+  sites.map((name) => import("../" + name + "/src/data.js")),
+);
+const { day, adjacent } = data[0];
+const layout = (type, ...args) => data[type].layout(type, ...args);
+const schedules = data.map(({ site }) => site.schedule);
+const services = data.map(({ site }) => site.services);
+const slotKey = (slot) => data[slot.type].slotKey(slot);
+const ticketDetails = (ticket) => data[ticket.type].ticketDetails(ticket);
+const running = [];
 before(async () => {
-  server = spawn(process.execPath, ["server.js"], {
-    env: { ...process.env, DB_PATH: ":memory:", PORT: "0" },
-    stdio: ["ignore", "pipe", "inherit"],
-  });
-  url =
-    String((await once(server.stdout, "data"))[0])
-      .trim()
-      .split(" ")
-      .pop() + "/api/";
+  for (const name of sites) running.push(await startSite(name, true));
 });
-after(() => server.kill());
-async function browser() {
+after(() => running.forEach(({ server }) => server.kill()));
+async function browser(type = 0) {
+  const url = running[type].url + "/api/";
   const cookie = (await fetch(url + "tickets")).headers
     .get("set-cookie")
     .split(";")[0];
@@ -45,8 +36,8 @@ const booking = (type) => ({
   seats: [layout(type).seats.find((s) => !s.blocked).id],
 });
 test("all eight categories, adjacent seats, totals and release", async () => {
-  const request = await browser();
-  for (let t = 0; t < types.length; t++) {
+  for (let t = 0; t < sites.length; t++) {
+    const request = await browser(t);
     const { seats, split } = layout(t);
     assert.equal(new Set(seats.map((s) => s.id)).size, seats.length);
     const group = adjacent(seats, split, 2, (s) => s.blocked, 0);
@@ -98,7 +89,7 @@ test("concurrent checkout, rollback and per-browser cancellation", async () => {
   assert.equal((await other({ ...p, seats: ["1B"] })).status, 200);
 });
 test("same number in different stands has independent availability", async () => {
-  const request = await browser();
+  const request = await browser(4);
   for (let section = 0; section < 4; section++) {
     const p = { ...booking(4), section, seats: ["A1"] };
     assert.equal((await request(p)).status, 200);
@@ -126,11 +117,11 @@ test("invalid orders are rejected", async () => {
   }
 });
 test("local train and state bus have independent schedules and layouts", async () => {
-  const request = await browser();
   for (const [type, time, price, size] of [
     [1, "06:20", 20, 60],
     [2, "06:30", 190, 55],
   ]) {
+    const request = await browser(type);
     const model = layout(type, 0, 1);
     assert.equal(model.seats.length, size);
     const p = {
@@ -146,7 +137,7 @@ test("local train and state bus have independent schedules and layouts", async (
 });
 
 test("MSRTC buses keep independent inventory and historical ticket details", async () => {
-  const request = await browser();
+  const request = await browser(2);
   const base = { ...booking(2), time: "09:15", trip: 0, seats: ["1A"] };
   const keys = new Set();
   for (let section = 1; section < services[2].length; section++) {
@@ -173,7 +164,7 @@ test("MSRTC buses keep independent inventory and historical ticket details", asy
 });
 
 test("boats retain independent reservations and the original ferry slot", async () => {
-  const request = await browser();
+  const request = await browser(3);
   const base = { ...booking(3), date: day(6) };
   assert.equal(slotKey(base), slotKey({ ...base, section: 0 }));
   const boats = [0, 1, 2].map((section) => layout(3, 0, section));
@@ -216,8 +207,8 @@ test("cinema boxes support pairs, mixed-level checkout and release", async () =>
       [],
     );
   }
-  const request = await browser(),
-    other = await browser();
+  const request = await browser(7),
+    other = await browser(7);
   const payload = booking(7);
   payload.seats.push("B1L1", "B2R8");
   const response = await request(payload);
@@ -232,4 +223,18 @@ test("cinema boxes support pairs, mixed-level checkout and release", async () =>
   const released = await other(upper);
   assert.equal(released.status, 200);
   await other({}, "tickets/" + (await released.json()).id, "DELETE");
+});
+
+test("each server rejects bookings for every other site", async () => {
+  for (let i = 0; i < sites.length; i++) {
+    const request = await browser(i);
+    for (let j = 0; j < sites.length; j++) {
+      if (i !== j)
+        assert.equal(
+          (await request(booking(j))).status,
+          400,
+          sites[i] + " accepted " + sites[j],
+        );
+    }
+  }
 });
