@@ -1,18 +1,11 @@
 import { chromium } from "playwright";
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
-import { once } from "node:events";
+import { startSite } from "./projects.mjs";
 
-const server = spawn(process.execPath, ["server.js"], {
-  env: { ...process.env, DB_PATH: ":memory:", PORT: "0" },
-  stdio: ["ignore", "pipe", "inherit"],
-});
+const { server, url } = await startSite("ferries", true);
+const football = await startSite("football", true);
 let browser;
 try {
-  const url = String((await once(server.stdout, "data"))[0])
-    .trim()
-    .split(" ")
-    .pop();
   browser = await chromium.launch({ channel: "chrome" });
   for (const mobile of [false, true]) {
     const page = await browser.newPage({
@@ -38,7 +31,7 @@ try {
       );
     };
     await page.goto(url);
-    await click("Ferries");
+    await click("Switch boat");
     await check("/ferries");
     await page.locator(".services button").nth(1).click();
     const path = "/ferries/coral-swift";
@@ -66,9 +59,8 @@ try {
     await click("Cancel ticket");
     await click("Confirm cancellation");
     await check("/tickets");
-    await click("Explore tickets");
-    await click("Football");
-    await check("/football");
+    await click("Choose seats");
+    await page.goto(football.url);
     await page.locator("canvas[aria-label]").waitFor();
     await click("East");
     await page
@@ -89,4 +81,5 @@ try {
 } finally {
   await browser?.close();
   server.kill();
+  football.server.kill();
 }
