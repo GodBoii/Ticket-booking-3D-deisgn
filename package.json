@@ -1,13 +1,14 @@
 {
   "name": "sites2",
   "version": "1.0.0",
-  "description": "Local WebGL ticket booking sandbox",
+  "description": "Development tools for eight standalone Seatly sites",
   "scripts": {
     "test": "node --test",
-    "build": "vite build",
-    "start": "node server.js",
-    "dev": "node server.js --dev",
-    "renders": "node scripts/render.mjs"
+    "build": "node scripts/run.mjs build",
+    "start": "node scripts/run.mjs start",
+    "dev": "node scripts/run.mjs dev",
+    "renders": "node scripts/render.mjs",
+    "test:sites": "node scripts/sites.mjs"
   },
   "keywords": [],
   "author": "",
