@@ -1,4 +1,6 @@
 export default {
+  type: 1,
+  port: 4827,
   name: "Trains",
   trips: ["Mumbai → Pune", "New Delhi → Varanasi", "Chennai → Mysuru"],
   place: "Vande Bharat · AC Chair",
