@@ -1,26 +1,50 @@
-# Seatly
+# Eight standalone 3D booking sites
 
-A local 3D reservation sandbox for flights, rail, buses, ferries, football, basketball, concerts and cinema. The interface runs in React and Three.js with a Node 24 server and SQLite persistence.
+Each folder is a complete Node 24 project with its own React app, Three.js models, server, dependencies, browser cookie and SQLite database. The homepage opens directly on the site's interactive model. Use **Choose seats** to enter the seating plan. Trains, Buses and Ferries also have a **Switch** button for changing vehicles.
 
-## Run locally
+| Project | Local address | Opening model |
+| --- | --- | --- |
+| [Flights](flights/) | [Port 4826](http://127.0.0.1:4826/) | Vista Air A320 |
+| [Trains](trains/) | [Port 4827](http://127.0.0.1:4827/) | Vande Bharat |
+| [Buses](buses/) | [Port 4828](http://127.0.0.1:4828/) | Malabar Travels sleeper |
+| [Ferries](ferries/) | [Port 4829](http://127.0.0.1:4829/) | Marina Express |
+| [Football](football/) | [Port 4830](http://127.0.0.1:4830/) | Crescent Stadium |
+| [Basketball](basketball/) | [Port 4831](http://127.0.0.1:4831/) | Harbour Arena |
+| [Concerts](concerts/) | [Port 4832](http://127.0.0.1:4832/) | Pulse Arena |
+| [Cinema](cinema/) | [Port 4833](http://127.0.0.1:4833/) | Studio One |
 
-Use Node 24. From the project folder run `npm ci`, `npm run build`, then `npm start`. Open [Seatly](http://127.0.0.1:4826). For development use `npm run dev` instead of starting the production server. Set PORT to use another port.
+## Run one site
 
-Reservations use example schedules, routes, prices and seating plans. No provider inventory, real charges or travel authorizations are involved. Mumbai Local numbers are simulated. WebGL 2 enables the interactive viewer. The map can also be used without WebGL. The site respects the reduced-motion setting.
+Copy the folder you want, or open it in place. For example, run these commands from the repository root to start Trains.
 
-The server stores ticket holder names, reservations and browser identifiers in reservations.sqlite. Use sample names. My tickets is scoped to the local browser cookie, and clearing it loses access. All browsers using this server share availability. The server validates fares and inventory at confirmation in a transaction. Seat selection is not a temporary hold. The application is designed for local use.
+```sh
+cd trains
+npm ci
+npm run build
+npm start
+```
+
+For development use `npm run dev` after installing dependencies. The default port is in the site's `site.js`. Set `PORT` to override it.
+
+## Run multiple sites
+
+The root contains optional development tools. From the root, run `npm ci`, `npm run build` and `npm start` to launch eight separate servers. To work on a subset, run commands such as `npm run dev -- trains buses`. Each build goes into its own folder's `dist` directory.
+
+Each site stores sample reservations in its own `reservations.sqlite`. The former combined database at the repository root is left untouched. New sites start with empty ticket histories. Use sample names. Tickets belong to the browser cookie for that site. Clearing cookies loses access to those tickets.
+
+All timings, fares, venues and schedules are illustrative. No real payments or provider reservations occur. The interactive viewer requires WebGL 2. The seat map works without WebGL.
 
 ## Artwork
 
 - [Indian vehicle illustrations](public/india.png) and [landscapes](public/landscape.png) are AI-generated.
 - Blender source scenes are in [art](art/), with web exports in [public/models](public/models/). The cutaways, seats, station and event venues are assembled in Three.js. These are illustrative models. No operator specifications are implied.
-- To regenerate assets from the project root, install bpy 5.3.1 in a Python 3.13 virtual environment and run `python art/fleet.py`, `python art/vehicles.py`, `python art/india.py`, then `python art/msrtc.py`. These commands overwrite the generated Blender and GLB assets. Blender is not required to run the site.
+- To regenerate assets from the project root, install bpy 5.3.1 in a Python 3.13 virtual environment and run `python art/fleet.py`, `python art/vehicles.py`, `python art/india.py`, then `python art/msrtc.py`. These commands overwrite the original Blender and GLB assets. Copy updated exports from the root public directory to the relevant project's public directory and rebuild that project. Blender is not required to run the site.
 - The vehicle studies drew on [Mumbai rail references](https://www.freepressjournal.in/mumbai/indian-railways-staff-to-be-trained-via-virtual-reality-vr-to-maintain-local-trains-in-mumbai), [Vande Bharat imagery](https://timesofindia.indiatimes.com/business/india-business/vande-bharat-express-completes-4-years-know-routes-features-speed/photostory/97957728.cms) and [Karnataka Sarige imagery](https://in.pinterest.com/pin/ksrtc-sarige-ka-57-f-bus-parked-in-front-of-holenarsipura-depot--576108977346060022/). The web models are original. Malabar Travels is an illustrative service in this project.
 - UI studies include [3D card interaction](https://ui.aceternity.com/components/3d-card-effect) and [modal motion](https://github.com/Jakubantalik/transitions.dev/blob/main/cli/free/modal.md).
 
 ## MSRTC bus chooser
 
-Open Buses and swipe or drag the government bus photo. Arrow buttons, keyboard arrows and the labels below the photo also change buses. Choose a bus to open its interactive seat plan. Switch bus returns to the current selection. The private sleeper is available separately.
+Open Buses, choose **Switch bus** and swipe or drag the government bus photo. Arrow buttons, keyboard arrows and the labels below the photo also change buses. Choose a bus to open its interactive seat plan. Switch bus returns to the current selection. The private sleeper is available separately.
 
 The five illustrative MSRTC services have independent inventory. Existing Karnataka Sarige tickets retain their original route. Generate the five bus models with `python art/msrtc.py`. Run `node scripts/bus-picker.mjs` against the running site to check swipe, keyboard, pointer and reopening behavior.
 
@@ -39,4 +63,6 @@ The five illustrative MSRTC services have independent inventory. Existing Karnat
 
 ## Tests
 
-Run `npm test` for booking and inventory tests against an isolated in-memory database. With Seatly running locally and Chrome installed, run `node scripts/render.mjs` to capture the WebGL images, check seat comparison and verify the mobile layout.
+From the repository root, run `npm test` to exercise the eight APIs, inventory and isolation checks. After building, use `npm run test:sites` for the 3D homepages and `node scripts/immersive.mjs` for desktop and mobile checkout. These browser tests use Chrome and temporary servers with in-memory databases.
+
+With the travel sites running on their default ports, `npm run renders` captures the WebGL images.
