@@ -1,4 +1,6 @@
 export default {
+  type: 3,
+  port: 4829,
   name: "Ferries",
   trips: ["Mumbai → Mandwa", "Kochi → Vypin", "Port Blair → Havelock"],
   place: "Marina Express · Main deck",
