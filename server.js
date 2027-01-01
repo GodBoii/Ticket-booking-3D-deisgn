@@ -127,7 +127,6 @@ if (process.argv.includes("--dev")) {
           middlewareMode: true,
           fs: { deny: ["**/*.sqlite*", "**/.env*", "**/.git/**"] },
         },
-        appType: "spa",
       })
     ).middlewares,
   );
